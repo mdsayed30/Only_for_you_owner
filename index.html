@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="gb-version" content="rdb98cfa8fc">
+<meta name="gb-version" content="r59889b872e">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1F1030">
 <title>ONLY FOR YOU</title>
@@ -6184,7 +6184,9 @@ document.addEventListener('keydown', e => {
   async function fnCall(action) {
     var c = cfg(); if (!c) throw new Error('The connection is not set up.');
     var t = await token(c); if (!t) throw new Error('Please sign in.');
-    var r = await fetch(c.url + '/functions/v1/publish-update', { method: 'POST', headers: { apikey: c.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: action }) });
+    var r;
+    try { r = await fetch(c.url + '/functions/v1/publish-update', { method: 'POST', headers: { apikey: c.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: action }) }); }
+    catch (e9) { if (navigator.onLine === false) throw new Error('You are offline.'); var e8 = new Error('The publishing function is not set up.'); e8.nofn = true; throw e8; }   /* a missing function usually shows up as a network error (no CORS answer), not as 404 */
     var j = {}; try { j = await r.json(); } catch (e) {}
     if (r.status === 404) { var e0 = new Error('The publishing function is not set up yet.'); e0.nofn = true; throw e0; }
     if (!r.ok) throw new Error(j.error || ('Error ' + r.status));
@@ -6203,7 +6205,7 @@ document.addEventListener('keydown', e => {
       try { URT.st = await fnCall('status'); URT.fn = true; URT.latestVer = URT.st.head ? String(URT.st.head).slice(0, 7) : ''; }
       catch (e2) { URT.st = null; if (e2.nofn) URT.fn = false; else { URT.fn = null; err = err || ('Could not read deployment status: ' + e2.message); } }
       URT.checkedAt = new Date().toLocaleTimeString();
-      if (URT.fn === false) { URT.status = 'setup'; URT.msg = 'One-time setup needed for website code updates (README-FINAL.md, step 3). Settings changes (greetings, replies, behaviour) already reach Anusha without it.'; }
+      if (URT.fn === false) { URT.status = 'setup'; URT.msg = 'One-time setup needed for the Publish button (README-FINAL.md, step 3). Not needed if your Visitor deploys from GitHub by itself. Settings changes (greetings, replies, behaviour) reach Anusha either way.'; }
       else if (err) { URT.status = 'warn'; URT.msg = err; }
       else if (URT.st && /FAILED/.test(URT.st.status || '')) { URT.status = 'err'; URT.msg = 'The last deployment failed. Open the GitHub Actions tab of your repository to see why.'; }
       else if (URT.st && /deploying/.test(URT.st.status || '')) { URT.status = 'wait'; URT.msg = 'A deployment is running right now. Check again in a minute.'; }
@@ -6223,7 +6225,7 @@ document.addEventListener('keydown', e => {
       addUpHist(true, URT.latestVer || ownerVer, 'Publish Update', 'deployment requested');
     } catch (e) {
       var em = e && e.message ? e.message : 'Request failed';
-      if (e && e.nofn) { URT.fn = false; URT.status = 'setup'; URT.msg = 'The publishing function is not set up yet (README-FINAL.md, step 3).'; }
+      if (e && e.nofn) { URT.fn = false; URT.status = 'setup'; URT.msg = 'The Publish button is not set up, and you do not need it if your Visitor is on Vercel/GitHub auto-deploy: just upload the files to GitHub and it deploys by itself. (Optional setup: README-FINAL.md, step 3.)'; }
       else { URT.status = 'err'; URT.msg = 'Publish failed: ' + em; }
       addUpHist(false, URT.latestVer || ownerVer, 'Publish Update', em);
     } finally { URT.publishing = false; paint(); }
