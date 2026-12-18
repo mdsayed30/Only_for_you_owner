@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="gb-version" content="r59889b872e">
+<meta name="gb-version" content="r6054d3c859">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1F1030">
 <title>ONLY FOR YOU</title>
@@ -6269,7 +6269,103 @@ document.addEventListener('keydown', e => {
     if (!URT.st && URT.fn == null && !URT.checking && !URT.auto) { URT.auto = 1; setTimeout(checkVersions, 60); }
   }
 
-  var TABS = [['custom', 'Custom replies'], ['open', 'Opening & fixed'], ['pools', 'Built-in replies'], ['kw', 'Keywords'], ['living', 'Shadow behaviour'], ['updates', 'Website updates']];
+  /* ---- V22: Room & wardrobe tab (room, photo frames, outfits, special days, tap reactions) ---- */
+  var RD = {
+    on: true, wall: 'night', floor: true,
+    items: { lamp: true, shelf: true, plant: true, lights: true, rug: true },
+    frames: [{ img: '', cap: '' }, { img: '', cap: '' }, { img: '', cap: '' }],
+    outfits: [
+      { on: true, name: 'Pajama at night', kind: 'pajama', color: '#8fa8ff', words: '', from: '22:00', to: '05:00', rain: false, bed: true },
+      { on: true, name: 'Raincoat when it rains', kind: 'jacket', color: '#f2c14e', words: 'brishti, bristi, rain, \u09ac\u09c3\u09b7\u09cd\u099f\u09bf', from: '', to: '', rain: true, bed: false }
+    ],
+    days: [],
+    tap: { on: true, lines: [], head: [] },
+    wordMinutes: 20
+  };
+  function rcur(path) { var o = S.doc.room, dd = RD; path.forEach(function (k) { o = o && typeof o === 'object' ? o[k] : undefined; dd = dd && typeof dd === 'object' ? dd[k] : undefined; }); return o === undefined || o === null ? dd : o; }
+  function rset(path, v) { var o = S.doc.room = S.doc.room || {}; for (var i = 0; i < path.length - 1; i++) { if (!o[path[i]] || typeof o[path[i]] !== 'object' || Array.isArray(o[path[i]])) o[path[i]] = {}; o = o[path[i]]; } o[path[path.length - 1]] = v; commit(); }
+  function rhas(path) { var o = S.doc.room; for (var i = 0; i < path.length; i++) { if (!o || typeof o !== 'object' || !(path[i] in o)) return false; o = o[path[i]]; } return true; }
+  function rrow(label, ctl, help) { var r = el('div', 'lv-sec'); if (label) r.appendChild(el('div', 'lv-l', label)); if (help) r.appendChild(el('small', '', help)); r.appendChild(ctl); return r; }
+  function rChk(label, path, help) { var w = el('label', 'lv-sw'), c = el('input'); c.type = 'checkbox'; c.checked = rcur(path) !== false; c.onchange = function () { rset(path, c.checked); }; w.append(c, d.createTextNode(' ' + label)); var r = el('div', 'lv-sec'); r.appendChild(w); if (help) r.appendChild(el('small', '', help)); return r; }
+  function rSel(label, path, opts) { var s = el('select'); s.className = 'lv-in'; opts.forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; s.appendChild(op); }); s.value = rcur(path); s.onchange = function () { rset(path, s.value); }; return rrow(label, s); }
+  function rAcc(path) { return { get: function () { var v = rcur(path); return Array.isArray(v) ? v : []; }, set: function (a) { rset(path, a); }, has: function () { return rhas(path); }, reset: function () { var o = S.doc.room; for (var i = 0; i < path.length - 1 && o; i++) o = o[path[i]]; if (o) delete o[path[path.length - 1]]; commit(); } }; }
+  function shrinkPhoto(file, cb) {
+    var fr = new FileReader(); fr.onload = function () { var im = new Image(); im.onload = function () { var s = Math.min(1, 520 / Math.max(im.width, im.height)), cv = d.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * s)); cv.height = Math.max(1, Math.round(im.height * s)); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); var q = .76, u = cv.toDataURL('image/jpeg', q); while (u.length > 140000 && q > .4) { q -= .08; u = cv.toDataURL('image/jpeg', q); } cb(u); }; im.onerror = function () { cb(null); }; im.src = fr.result; }; fr.onerror = function () { cb(null); }; fr.readAsDataURL(file);
+  }
+  function framesUI(w) {
+    w.appendChild(el('p', 'lv-p', 'Up to three photo frames hang on the wall of Shadow\u2019s room. A frame is only shown when you give it a photo. Anusha can tap a frame to see the photo big, with your caption. Photos are made small and kept in your private settings row (not in the website files).'));
+    function cur() { var f = rcur(['frames']); f = Array.isArray(f) ? f : []; var o = []; for (var i = 0; i < 3; i++) o.push({ img: (f[i] && f[i].img) || '', cap: (f[i] && f[i].cap) || '' }); return o; }
+    var names = ['Frame 1 (top, left of centre)', 'Frame 2 (top, right of centre)', 'Frame 3 (left side)'];
+    cur().forEach(function (f, i) {
+      var box = el('div', 'lv-item'); box.appendChild(el('div', 'lv-l', names[i]));
+      if (f.img) { var im = el('img'); im.src = f.img; im.alt = 'Photo for ' + names[i]; im.style.cssText = 'width:96px;height:120px;object-fit:cover;border-radius:6px;border:2px solid #b88a4f;display:block;margin:6px 0'; box.appendChild(im); }
+      var bar = el('div', 'lv-bar'), pick = el('input'); pick.type = 'file'; pick.accept = 'image/*'; pick.className = 'lv-in'; pick.setAttribute('aria-label', 'Choose photo for ' + names[i]);
+      var msgEl = el('small', '', f.img ? 'Photo set.' : 'Empty: the frame is not shown.');
+      pick.onchange = function () { var file = pick.files && pick.files[0]; if (!file) return; msgEl.textContent = 'Preparing photo\u2026'; shrinkPhoto(file, function (u) { if (!u) { msgEl.textContent = 'Could not read that picture. Try another.'; return; } var l = cur(); l[i].img = u; rset(['frames'], l); paint(); }); };
+      var cap = el('input'); cap.type = 'text'; cap.className = 'lv-in'; cap.maxLength = 120; cap.placeholder = 'Caption (shown when she taps the photo)'; cap.value = f.cap; cap.onchange = function () { var l = cur(); l[i].cap = cap.value; rset(['frames'], l); };
+      var del = el('button', 'lv-b', 'Remove photo'); del.type = 'button'; del.disabled = !f.img; del.onclick = function () { var l = cur(); l[i] = { img: '', cap: '' }; rset(['frames'], l); paint(); };
+      bar.append(pick, del); box.append(bar, cap, msgEl); w.appendChild(box);
+    });
+  }
+  var KINDS = [['pajama', 'Pajama'], ['hoodie', 'Hoodie'], ['jacket', 'Jacket / raincoat'], ['scarf', 'Scarf'], ['sweater', 'Sweater']];
+  function outfitsUI(w) {
+    w.appendChild(el('p', 'lv-p', 'Clothes Shadow wears. Each outfit is put on when ANY of its conditions is true: the clock is inside its hours, one of its words was said in the last few minutes (by Anusha or Shadow), it is raining (weather setting), or Shadow is going to bed. The cold sweater from Shadow behaviour still works as before.'));
+    function cur() { var l = rcur(['outfits']); return (Array.isArray(l) ? l : []).map(function (x) { return { on: x.on !== false, name: x.name || '', kind: x.kind || 'pajama', color: x.color || '#8fa8ff', words: x.words || '', from: x.from || '', to: x.to || '', rain: !!x.rain, bed: !!x.bed }; }); }
+    function save(l) { rset(['outfits'], l); }
+    cur().forEach(function (o, i) {
+      var row = el('div', 'lv-item' + (o.on ? '' : ' off')), nm = el('input'); nm.type = 'text'; nm.className = 'lv-in'; nm.maxLength = 40; nm.placeholder = 'Name (only for you)'; nm.value = o.name; nm.onchange = function () { var l = cur(); l[i].name = nm.value; save(l); };
+      var k = el('select'); k.className = 'lv-in'; k.style.width = 'auto'; KINDS.forEach(function (x) { var op = el('option', '', x[1]); op.value = x[0]; k.appendChild(op); }); k.value = o.kind; k.onchange = function () { var l = cur(); l[i].kind = k.value; save(l); };
+      var col = el('input'); col.type = 'color'; col.value = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#8fa8ff'; col.setAttribute('aria-label', 'Colour'); col.onchange = function () { var l = cur(); l[i].color = col.value; save(l); };
+      var wd = el('input'); wd.type = 'text'; wd.className = 'lv-in'; wd.placeholder = 'Words that bring this outfit (comma separated)'; wd.value = o.words; wd.onchange = function () { var l = cur(); l[i].words = wd.value; save(l); };
+      function tin(key) { var t = el('input'); t.type = 'time'; t.className = 'lv-in'; t.style.width = 'auto'; t.value = o.from && key === 'from' ? o.from : (o.to && key === 'to' ? o.to : ''); t.onchange = function () { var l = cur(); l[i][key] = t.value; save(l); }; return t; }
+      function cb(label, key) { var lb = el('label', 'lv-sw'), c = el('input'); c.type = 'checkbox'; c.checked = !!o[key]; c.onchange = function () { var l = cur(); l[i][key] = c.checked; save(l); }; lb.append(c, d.createTextNode(' ' + label)); return lb; }
+      var on = cb('On', 'on'); on.firstChild.onchange = function () { var l = cur(); l[i].on = on.firstChild.checked; save(l); paint(); };
+      var del = el('button', 'lv-b', 'Delete'); del.type = 'button'; del.onclick = function () { if (del.dataset.s !== '1') { del.dataset.s = '1'; del.textContent = 'Yes, delete'; setTimeout(function () { del.dataset.s = ''; del.textContent = 'Delete'; }, 3000); return; } var l = cur(); l.splice(i, 1); save(l); paint(); };
+      var b1 = el('div', 'lv-bar'); b1.append(on, k, col, del); var b2 = el('div', 'lv-bar'); b2.append(el('small', '', 'Hours:'), tin('from'), el('small', '', 'to'), tin('to'));
+      var b3 = el('div', 'lv-bar'); b3.append(cb('When it rains', 'rain'), cb('When going to bed', 'bed'));
+      row.append(nm, b1, wd, b2, b3); w.appendChild(row);
+    });
+    var act = el('div', 'lv-bar'), add = el('button', 'lv-b', '+ Add outfit'); add.type = 'button'; add.onclick = function () { var l = cur(); l.push({ on: true, name: '', kind: 'hoodie', color: '#7fa6ff', words: '', from: '', to: '', rain: false, bed: false }); save(l); paint(); }; act.appendChild(add);
+    if (rhas(['outfits'])) { var rs = el('button', 'lv-b', 'Reset to original'); rs.type = 'button'; rs.onclick = function () { delete S.doc.room.outfits; commit(); paint(); }; act.appendChild(rs); } w.appendChild(act);
+  }
+  function daysUI(w) {
+    w.appendChild(el('p', 'lv-p', 'Special days (birthday, anniversary, Eid\u2026). On that date Shadow says your greeting lines first when Anusha opens it, wears the outfit you choose all day, and shows floating balloons or hearts.'));
+    function cur() { var l = rcur(['days']); return (Array.isArray(l) ? l : []).map(function (x) { return { on: x.on !== false, date: x.date || '', yearly: x.yearly !== false, name: x.name || '', kind: x.kind || 'none', color: x.color || '#e88da3', fx: x.fx || 'none', lines: Array.isArray(x.lines) ? x.lines : [] }; }); }
+    function save(l) { rset(['days'], l); }
+    cur().forEach(function (o, i) {
+      var row = el('div', 'lv-item' + (o.on ? '' : ' off')), nm = el('input'); nm.type = 'text'; nm.className = 'lv-in'; nm.maxLength = 40; nm.placeholder = 'Name, e.g. Anusha\u2019s birthday'; nm.value = o.name; nm.onchange = function () { var l = cur(); l[i].name = nm.value; save(l); };
+      var dt = el('input'); dt.type = 'date'; dt.className = 'lv-in'; dt.style.width = 'auto'; dt.value = o.date; dt.onchange = function () { var l = cur(); l[i].date = dt.value; save(l); };
+      var yl = el('label', 'lv-sw'), yc = el('input'); yc.type = 'checkbox'; yc.checked = o.yearly; yc.onchange = function () { var l = cur(); l[i].yearly = yc.checked; save(l); }; yl.append(yc, d.createTextNode(' Every year'));
+      var on = el('label', 'lv-sw'), oc = el('input'); oc.type = 'checkbox'; oc.checked = o.on; oc.onchange = function () { var l = cur(); l[i].on = oc.checked; save(l); paint(); }; on.append(oc, d.createTextNode(' On'));
+      var k = el('select'); k.className = 'lv-in'; k.style.width = 'auto'; [['none', 'Normal clothes']].concat(KINDS).forEach(function (x) { var op = el('option', '', x[1]); op.value = x[0]; k.appendChild(op); }); k.value = o.kind; k.onchange = function () { var l = cur(); l[i].kind = k.value; save(l); };
+      var col = el('input'); col.type = 'color'; col.value = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#e88da3'; col.onchange = function () { var l = cur(); l[i].color = col.value; save(l); };
+      var f = el('select'); f.className = 'lv-in'; f.style.width = 'auto'; [['none', 'No effect'], ['balloons', 'Balloons'], ['hearts', 'Hearts'], ['confetti', 'Confetti']].forEach(function (x) { var op = el('option', '', x[1]); op.value = x[0]; f.appendChild(op); }); f.value = o.fx; f.onchange = function () { var l = cur(); l[i].fx = f.value; save(l); };
+      var ta = el('textarea'); ta.rows = 3; ta.className = 'lv-in'; ta.maxLength = 900; ta.placeholder = 'Greeting lines for that day, one line per message'; ta.value = o.lines.map(function (x) { return x.t; }).join('\n'); ta.onchange = function () { var l = cur(); l[i].lines = ta.value.split('\n').map(function (t) { return t.trim(); }).filter(Boolean).map(function (t) { return { t: t, on: true }; }); save(l); };
+      var del = el('button', 'lv-b', 'Delete'); del.type = 'button'; del.onclick = function () { if (del.dataset.s !== '1') { del.dataset.s = '1'; del.textContent = 'Yes, delete'; setTimeout(function () { del.dataset.s = ''; del.textContent = 'Delete'; }, 3000); return; } var l = cur(); l.splice(i, 1); save(l); paint(); };
+      var b1 = el('div', 'lv-bar'); b1.append(on, dt, yl); var b2 = el('div', 'lv-bar'); b2.append(k, col, f, del);
+      row.append(nm, b1, b2, ta); w.appendChild(row);
+    });
+    var add = el('button', 'lv-b', '+ Add special day'); add.type = 'button'; add.onclick = function () { var l = cur(); l.push({ on: true, date: '', yearly: true, name: '', kind: 'none', color: '#e88da3', fx: 'hearts', lines: [] }); save(l); paint(); }; w.appendChild(add);
+  }
+  function paintRoom(b) {
+    b.appendChild(el('p', 'lv-p', 'Shadow\u2019s room, photo frames, clothes, special days and tap reactions. Everything is optional and reaches Anusha\u2019s phone through the normal settings sync; nothing needs a website update.'));
+    function card(key, title, fn) { var c = el('div', 'lv-card'), hd = el('button', 'lv-hd'); hd.type = 'button'; hd.textContent = title; hd.setAttribute('aria-expanded', S.rm === key ? 'true' : 'false'); hd.onclick = function () { S.rm = S.rm === key ? null : key; paint(); }; c.appendChild(hd); if (S.rm === key) { var inner = el('div', 'lv-sec'); fn(inner); c.appendChild(inner); } b.appendChild(c); }
+    card('room', 'Room design', function (c) {
+      c.appendChild(rChk('Show the room behind Shadow', ['on'])); c.appendChild(rSel('Wall colour', ['wall'], [['night', 'Night (as before)'], ['rose', 'Rose'], ['blue', 'Blue'], ['mint', 'Mint'], ['cream', 'Warm cream'], ['none', 'None']]));
+      c.appendChild(rChk('Wooden floor', ['floor'])); c.appendChild(rChk('Rug', ['items', 'rug'])); c.appendChild(rChk('Lamp (glows in the evening and at night)', ['items', 'lamp'])); c.appendChild(rChk('Shelf with books and a candle', ['items', 'shelf'])); c.appendChild(rChk('Plant', ['items', 'plant'])); c.appendChild(rChk('Fairy lights', ['items', 'lights']));
+      c.appendChild(el('small', '', 'The room light changes with the phone clock: soft yellow in the morning, orange in the evening, dark blue at night.'));
+    });
+    card('frames', 'Photo frames', framesUI);
+    card('wear', 'Wardrobe (clothes)', outfitsUI);
+    card('days', 'Special days', daysUI);
+    card('tap', 'Tap reactions', function (c) {
+      c.appendChild(rChk('Shadow reacts when Anusha taps it', ['tap', 'on'], 'Tap the head: smiles and shows a heart. Tap the body: laughs, waves or jumps. Asleep: tapping wakes Shadow as before.'));
+      c.appendChild(listCard('Said when she taps the body', 'Optional small speech bubble. Empty = only the movement.', rAcc(['tap', 'lines']), { rows: 2 }));
+      c.appendChild(listCard('Said when she taps the head', 'Optional. Empty = only the movement.', rAcc(['tap', 'head']), { rows: 2 }));
+    });
+  }
+
+  var TABS = [['custom', 'Custom replies'], ['open', 'Opening & fixed'], ['pools', 'Built-in replies'], ['kw', 'Keywords'], ['living', 'Shadow behaviour'], ['room', 'Room & wardrobe'], ['updates', 'Website updates']];
   function paint() {
     var panel = d.getElementById('gbb-panel'); if (!panel) return; var box = panel.querySelector('.gbb-cfgbody'); if (!box) return;
     Array.prototype.forEach.call(panel.querySelectorAll('.gbb-tab'), function (b) { b.classList.toggle('on', b.getAttribute('data-t') === S.tab); b.setAttribute('aria-pressed', b.getAttribute('data-t') === S.tab ? 'true' : 'false'); });
@@ -6277,7 +6373,7 @@ document.addEventListener('keydown', e => {
     box.style.display = S.tab === 'custom' ? 'none' : ''; if (S.tab === 'custom') return;
     var top = box.scrollTop; box.textContent = '';
     if (S.denied) { box.appendChild(el('p', 'gbb2-lead', 'Only Sayed’s Owner account can change Shadow.')); return; }
-    (S.tab === 'open' ? paintOpen : S.tab === 'pools' ? paintPools : S.tab === 'living' ? function (bx) { head(bx, ''); paintLiving(bx); } : S.tab === 'updates' ? function (bx) { head(bx, ''); paintUpdates(bx); } : paintKw)(box); box.scrollTop = top;
+    (S.tab === 'open' ? paintOpen : S.tab === 'pools' ? paintPools : S.tab === 'living' ? function (bx) { head(bx, ''); paintLiving(bx); } : S.tab === 'room' ? function (bx) { head(bx, ''); paintRoom(bx); } : S.tab === 'updates' ? function (bx) { head(bx, ''); paintUpdates(bx); } : paintKw)(box); box.scrollTop = top;
   }
   var CSS = ['.gbb-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 0}', '.gbb-tab{flex:1 1 auto;min-height:40px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}', '.gbb-tab.on{background:linear-gradient(135deg,#f7e3b0,#d8b26a);color:#2a1738;border-color:transparent;font-weight:600}',
     '.gbb2-lead{font-size:13px;line-height:1.5;opacity:.85;margin:6px 2px 12px}', '.gbb2-stat{font-size:13px;text-align:center;padding:6px;border:1px solid rgba(255,255,255,.2);border-radius:999px;margin-bottom:10px}', '.gbb2-stat.ok{color:#9be0b6}.gbb2-stat.wait{color:#f2c773}.gbb2-stat.bad{color:#ff9aa8}',
