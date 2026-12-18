@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="gb-version" content="r6054d3c859">
+<meta name="gb-version" content="r0c0d54b162">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1F1030">
 <title>ONLY FOR YOU</title>
@@ -6339,10 +6339,11 @@ document.addEventListener('keydown', e => {
       var on = el('label', 'lv-sw'), oc = el('input'); oc.type = 'checkbox'; oc.checked = o.on; oc.onchange = function () { var l = cur(); l[i].on = oc.checked; save(l); paint(); }; on.append(oc, d.createTextNode(' On'));
       var k = el('select'); k.className = 'lv-in'; k.style.width = 'auto'; [['none', 'Normal clothes']].concat(KINDS).forEach(function (x) { var op = el('option', '', x[1]); op.value = x[0]; k.appendChild(op); }); k.value = o.kind; k.onchange = function () { var l = cur(); l[i].kind = k.value; save(l); };
       var col = el('input'); col.type = 'color'; col.value = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#e88da3'; col.onchange = function () { var l = cur(); l[i].color = col.value; save(l); };
-      var f = el('select'); f.className = 'lv-in'; f.style.width = 'auto'; [['none', 'No effect'], ['balloons', 'Balloons'], ['hearts', 'Hearts'], ['confetti', 'Confetti']].forEach(function (x) { var op = el('option', '', x[1]); op.value = x[0]; f.appendChild(op); }); f.value = o.fx; f.onchange = function () { var l = cur(); l[i].fx = f.value; save(l); };
+      var f = el('select'); f.className = 'lv-in'; f.style.width = 'auto'; [['none', 'No effect'], ['balloons', 'Balloons'], ['hearts', 'Hearts'], ['confetti', 'Confetti'], ['flowers', 'Flowers'], ['balloons_flowers', 'Balloons + Flowers']].forEach(function (x) { var op = el('option', '', x[1]); op.value = x[0]; f.appendChild(op); }); f.value = o.fx; f.onchange = function () { var l = cur(); l[i].fx = f.value; save(l); };
       var ta = el('textarea'); ta.rows = 3; ta.className = 'lv-in'; ta.maxLength = 900; ta.placeholder = 'Greeting lines for that day, one line per message'; ta.value = o.lines.map(function (x) { return x.t; }).join('\n'); ta.onchange = function () { var l = cur(); l[i].lines = ta.value.split('\n').map(function (t) { return t.trim(); }).filter(Boolean).map(function (t) { return { t: t, on: true }; }); save(l); };
       var del = el('button', 'lv-b', 'Delete'); del.type = 'button'; del.onclick = function () { if (del.dataset.s !== '1') { del.dataset.s = '1'; del.textContent = 'Yes, delete'; setTimeout(function () { del.dataset.s = ''; del.textContent = 'Delete'; }, 3000); return; } var l = cur(); l.splice(i, 1); save(l); paint(); };
-      var b1 = el('div', 'lv-bar'); b1.append(on, dt, yl); var b2 = el('div', 'lv-bar'); b2.append(k, col, f, del);
+      var b1 = el('div', 'lv-bar'); b1.append(on, dt, yl); var vs = el('select'); vs.className = 'lv-in'; vs.style.width = 'auto'; var v0 = el('option', '', 'No voice recording'); v0.value = ''; vs.appendChild(v0); ovListLocal().forEach(function (v) { var op2 = el('option', '', '🎵 ' + (v.title || 'Voice')); op2.value = v.id; vs.appendChild(op2); }); vs.value = (rcur(['days'])[i] && rcur(['days'])[i].voiceId) || ''; vs.onchange = function () { var l = cur(); l[i] = Object.assign({}, rcur(['days'])[i] || l[i], { voiceId: vs.value }); save(l); };
+      var b2 = el('div', 'lv-bar'); b2.append(k, col, f, vs, del);
       row.append(nm, b1, b2, ta); w.appendChild(row);
     });
     var add = el('button', 'lv-b', '+ Add special day'); add.type = 'button'; add.onclick = function () { var l = cur(); l.push({ on: true, date: '', yearly: true, name: '', kind: 'none', color: '#e88da3', fx: 'hearts', lines: [] }); save(l); paint(); }; w.appendChild(add);
@@ -6350,6 +6351,9 @@ document.addEventListener('keydown', e => {
   function paintRoom(b) {
     b.appendChild(el('p', 'lv-p', 'Shadow\u2019s room, photo frames, clothes, special days and tap reactions. Everything is optional and reaches Anusha\u2019s phone through the normal settings sync; nothing needs a website update.'));
     function card(key, title, fn) { var c = el('div', 'lv-card'), hd = el('button', 'lv-hd'); hd.type = 'button'; hd.textContent = title; hd.setAttribute('aria-expanded', S.rm === key ? 'true' : 'false'); hd.onclick = function () { S.rm = S.rm === key ? null : key; paint(); }; c.appendChild(hd); if (S.rm === key) { var inner = el('div', 'lv-sec'); fn(inner); c.appendChild(inner); } b.appendChild(c); }
+    card('life', 'Daily life & schedule', lifeUI);
+    card('persona', 'Personalization & memories', personaUI);
+    card('voices', 'Owner voice memories (special days)', ovUI);
     card('room', 'Room design', function (c) {
       c.appendChild(rChk('Show the room behind Shadow', ['on'])); c.appendChild(rSel('Wall colour', ['wall'], [['night', 'Night (as before)'], ['rose', 'Rose'], ['blue', 'Blue'], ['mint', 'Mint'], ['cream', 'Warm cream'], ['none', 'None']]));
       c.appendChild(rChk('Wooden floor', ['floor'])); c.appendChild(rChk('Rug', ['items', 'rug'])); c.appendChild(rChk('Lamp (glows in the evening and at night)', ['items', 'lamp'])); c.appendChild(rChk('Shelf with books and a candle', ['items', 'shelf'])); c.appendChild(rChk('Plant', ['items', 'plant'])); c.appendChild(rChk('Fairy lights', ['items', 'lights']));
@@ -6358,6 +6362,8 @@ document.addEventListener('keydown', e => {
     card('frames', 'Photo frames', framesUI);
     card('wear', 'Wardrobe (clothes)', outfitsUI);
     card('days', 'Special days', daysUI);
+    card('leave', 'Saying bye (Shadow leaves the room)', leaveUI);
+    card('quiz', 'Surprise quiz', quizUI);
     card('tap', 'Tap reactions', function (c) {
       c.appendChild(rChk('Shadow reacts when Anusha taps it', ['tap', 'on'], 'Tap the head: smiles and shows a heart. Tap the body: laughs, waves or jumps. Asleep: tapping wakes Shadow as before.'));
       c.appendChild(listCard('Said when she taps the body', 'Optional small speech bubble. Empty = only the movement.', rAcc(['tap', 'lines']), { rows: 2 }));
@@ -6365,7 +6371,392 @@ document.addEventListener('keydown', e => {
     });
   }
 
-  var TABS = [['custom', 'Custom replies'], ['open', 'Opening & fixed'], ['pools', 'Built-in replies'], ['kw', 'Keywords'], ['living', 'Shadow behaviour'], ['room', 'Room & wardrobe'], ['updates', 'Website updates']];
+  /* ---- V23: saying bye, surprise quiz, messages count/delete ---- */
+  var RD23 = {
+    leave: { on: true, words: 'bye, bye bye, tata, ta ta, allah hafez, khoda hafez, ashi tahole, jachhi, chole jachhi, ghumate jai, \u09ac\u09bf\u09a6\u09be\u09af\u09bc', lines: [{ t: 'Aachha, tahole ashi \ud83e\udd7a', on: true }, { t: 'Abar kotha hobe, thik ache?', on: true }], back: [{ t: 'Ei je ashcho! Ami opekkha korchilam \ud83d\udc9b', on: true }] },
+    quiz: { on: true, everyMin: 10, items: [] }
+  };
+  function rTxt(label, path, help) { var i = el('input'); i.type = 'text'; i.className = 'lv-in'; i.maxLength = 500; var v = rcur(path); i.value = typeof v === 'string' ? v : ''; i.onchange = function () { rset(path, i.value); }; return rrow(label, i, help); }
+  function leaveUI(c) {
+    c.appendChild(el('p', 'lv-p', 'When Anusha says bye, Shadow answers with your lines, then walks out of the room. When she writes again, it walks back in. Without this, \u201cbye\u201d gets a confused reply.'));
+    c.appendChild(rChk('Shadow leaves the room when she says bye', ['leave', 'on']));
+    c.appendChild(rTxt('Words that mean bye (comma separated)', ['leave', 'words']));
+    c.appendChild(listCard('Shadow says when she says bye', 'One of these is said before Shadow leaves.', rAcc(['leave', 'lines']), { rows: 2 }));
+    c.appendChild(listCard('Shadow says when it comes back', 'Shown in a small bubble when she writes again.', rAcc(['leave', 'back']), { rows: 2 }));
+  }
+  function quizUI(c) {
+    c.appendChild(el('p', 'lv-p', 'Shadow suddenly asks Anusha a quiz question with answer buttons, then reacts (laughs and shows a heart when right, looks confused when wrong). Nothing is asked until you write at least one question. It never interrupts while she is typing.'));
+    c.appendChild(rChk('Surprise quizzes on', ['quiz', 'on']));
+    var n = el('input'); n.type = 'number'; n.className = 'lv-in'; n.min = 0; n.max = 240; var ev = rcur(['quiz', 'everyMin']); n.value = ev == null ? 10 : ev; n.onchange = function () { rset(['quiz', 'everyMin'], Math.max(0, Math.min(240, Number(n.value) || 0))); }; c.appendChild(rrow('About every how many minutes (0 = never)', n));
+    function cur() { var l = rcur(['quiz', 'items']); return (Array.isArray(l) ? l : []).map(function (x) { var o = Array.isArray(x.opts) ? x.opts.slice(0, 4) : []; while (o.length < 4) o.push(''); return { q: x.q || '', opts: o, ans: Number(x.ans) || 0, right: x.right || '', wrong: x.wrong || '' }; }); }
+    function save(l) { rset(['quiz', 'items'], l); }
+    cur().forEach(function (it, i) {
+      var box = el('div', 'lv-item'), q = el('input'); q.type = 'text'; q.className = 'lv-in'; q.maxLength = 200; q.placeholder = 'Question'; q.value = it.q; q.onchange = function () { var l = cur(); l[i].q = q.value; save(l); }; box.appendChild(q);
+      it.opts.forEach(function (o, k) { var oi = el('input'); oi.type = 'text'; oi.className = 'lv-in'; oi.maxLength = 80; oi.placeholder = 'Answer ' + (k + 1) + (k > 1 ? ' (optional)' : ''); oi.value = o; oi.onchange = function () { var l = cur(); l[i].opts[k] = oi.value; save(l); }; box.appendChild(oi); });
+      var ca = el('select'); ca.className = 'lv-in'; [1, 2, 3, 4].forEach(function (n2) { var op = el('option', '', 'Correct answer: ' + n2); op.value = n2 - 1; ca.appendChild(op); }); ca.value = it.ans; ca.onchange = function () { var l = cur(); l[i].ans = Number(ca.value); save(l); }; box.appendChild(ca);
+      var r1 = el('input'); r1.type = 'text'; r1.className = 'lv-in'; r1.maxLength = 160; r1.placeholder = 'Shadow says if she is right'; r1.value = it.right; r1.onchange = function () { var l = cur(); l[i].right = r1.value; save(l); }; box.appendChild(r1);
+      var r2 = el('input'); r2.type = 'text'; r2.className = 'lv-in'; r2.maxLength = 160; r2.placeholder = 'Shadow says if she is wrong'; r2.value = it.wrong; r2.onchange = function () { var l = cur(); l[i].wrong = r2.value; save(l); }; box.appendChild(r2);
+      var del = el('button', 'lv-b', 'Delete question'); del.type = 'button'; del.onclick = function () { if (del.dataset.s !== '1') { del.dataset.s = '1'; del.textContent = 'Yes, delete'; setTimeout(function () { del.dataset.s = ''; del.textContent = 'Delete question'; }, 3000); return; } var l = cur(); l.splice(i, 1); save(l); paint(); }; box.appendChild(del); c.appendChild(box);
+    });
+    var add = el('button', 'lv-b', '+ Add question'); add.type = 'button'; add.onclick = function () { var l = cur(); l.push({ q: '', opts: ['', '', '', ''], ans: 0, right: '', wrong: '' }); save(l); paint(); }; c.appendChild(add);
+  }
+  var MS = { n: null, msg: '', ok: true, busy: false, load: false };
+  function msgCount() {
+    MS.busy = true; rest('shadow_messages?select=id', { headers: { Prefer: 'count=exact', Range: '0-0' } }).then(function (r) { var cr = r.headers.get('content-range') || '', n = parseInt(cr.split('/')[1], 10); MS.n = isNaN(n) ? (r.ok ? 0 : null) : n; MS.busy = false; if (!r.ok) { MS.msg = 'Could not read the count (' + r.status + ').'; MS.ok = false; } paint(); }).catch(function (e) { MS.busy = false; MS.n = null; MS.msg = e.kind === 'net' ? 'You are offline.' : (e.message || 'Could not read the count.'); MS.ok = false; paint(); });
+  }
+  function msgDelete(days) {
+    var q = days ? 'at=lt.' + encodeURIComponent(new Date(Date.now() - days * 864e5).toISOString()) : 'at=gt.1970-01-01T00%3A00%3A00Z';
+    MS.busy = true; MS.msg = 'Deleting\u2026'; MS.ok = true; paint();
+    rest('shadow_messages?' + q, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).then(function (r) {
+      MS.busy = false;
+      if (r.ok || r.status === 204) { MS.msg = days ? 'Deleted Shadow messages older than ' + days + ' days.' : 'Deleted all Shadow messages.'; MS.ok = true; msgCount(); }
+      else { MS.msg = (r.status === 401 || r.status === 403) ? 'Delete is not allowed yet. Run Supabase-Setup/shadow_messages_owner_delete.sql once in Supabase (README-FINAL.md).' : 'Delete failed (' + r.status + ').'; MS.ok = false; paint(); }
+    }).catch(function (e) { MS.busy = false; MS.msg = e.kind === 'net' ? 'You are offline.' : (e.message || 'Delete failed.'); MS.ok = false; paint(); });
+  }
+  function paintMsgs(b) {
+    var c = el('div', 'lv-card'), s = el('div', 'lv-sec'); s.appendChild(el('div', 'lv-l', 'Shadow messages stored in Supabase'));
+    s.appendChild(el('p', 'lv-p', MS.n == null ? (MS.busy ? 'Counting\u2026' : 'Press Refresh to count.') : MS.n + ' message' + (MS.n === 1 ? '' : 's') + ' (what Anusha wrote and what Shadow answered).'));
+    s.appendChild(el('small', '', 'Deleting removes them from Supabase for good. Copies already saved on a phone stay on that phone.'));
+    var bar = el('div', 'lv-bar');
+    function btn(label, fn, danger) { var x = el('button', 'lv-b', label); x.type = 'button'; x.disabled = MS.busy; x.onclick = function () { if (danger) { if (x.dataset.s !== '1') { x.dataset.s = '1'; x.textContent = 'Tap again to delete'; setTimeout(function () { x.dataset.s = ''; x.textContent = label; }, 3500); return; } } fn(); }; return x; }
+    bar.append(btn('Refresh', msgCount), btn('Delete older than 30 days', function () { msgDelete(30); }, true), btn('Delete older than 7 days', function () { msgDelete(7); }, true), btn('Delete ALL', function () { msgDelete(0); }, true)); s.appendChild(bar);
+    if (MS.msg) { var m = el('div', 'gbb2-stat ' + (MS.ok ? 'ok' : 'bad'), MS.msg); m.setAttribute('role', 'status'); s.appendChild(m); }
+    c.appendChild(s); b.appendChild(c);
+    if (MS.n == null && !MS.busy && !MS.load) { MS.load = true; setTimeout(msgCount, 50); }
+  }
+
+  /* ---- V24 (Parts 3-6): Daily Life Schedule, Personalization/Memories, Owner Voice Recorder, Special Day Voice Assignment ---- */
+  var LD = {
+    on: true, autoScene: true, strictSleep: true, showBadge: false, curtains: true, nightstand: true,
+    proactive: true, proactiveMin: 8, quizEnabled: true, sceneOverride: 'auto',
+    schedule: { wakeTime: '06:30', studyStart: '09:30', studyEnd: '11:30', playStart: '14:00', playEnd: '17:30', eveningStart: '17:30', sleepStart: '22:30' },
+    persona: { nickname: 'Anusha', memories: [], fallbacks: [] }
+  };
+  function lcur(path) {
+    var o = S.doc.life, dd = LD;
+    path.forEach(function (k) { o = o && typeof o === 'object' ? o[k] : undefined; dd = dd && typeof dd === 'object' ? dd[k] : undefined; });
+    return o === undefined || o === null ? dd : o;
+  }
+  function lset(path, v) {
+    var o = S.doc.life = S.doc.life || {};
+    for (var i = 0; i < path.length - 1; i++) {
+      if (!o[path[i]] || typeof o[path[i]] !== 'object' || Array.isArray(o[path[i]])) o[path[i]] = {};
+      o = o[path[i]];
+    }
+    o[path[path.length - 1]] = v;
+    commit();
+  }
+  function lhas(path) {
+    var o = S.doc.life;
+    for (var i = 0; i < path.length; i++) { if (!o || typeof o !== 'object' || !(path[i] in o)) return false; o = o[path[i]]; }
+    return true;
+  }
+  function lChk(label, path, help) {
+    var w = el('label', 'lv-sw'), c = el('input'); c.type = 'checkbox'; c.checked = lcur(path) !== false;
+    c.onchange = function () { lset(path, c.checked); };
+    w.append(c, d.createTextNode(' ' + label));
+    var r = el('div', 'lv-sec'); r.appendChild(w); if (help) r.appendChild(el('small', '', help)); return r;
+  }
+  function lTime(label, path, help) {
+    var t = el('input'); t.type = 'time'; t.className = 'lv-in'; t.style.width = 'auto'; t.value = lcur(path) || '';
+    t.onchange = function () { lset(path, t.value); };
+    return rrow(label, t, help);
+  }
+  function lSel(label, path, opts, help) {
+    var s = el('select'); s.className = 'lv-in';
+    opts.forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; s.appendChild(op); });
+    s.value = lcur(path); s.onchange = function () { lset(path, s.value); };
+    return rrow(label, s, help);
+  }
+  function lAcc(path) {
+    return {
+      get: function () { var v = lcur(path); return Array.isArray(v) ? v : []; },
+      set: function (a) { lset(path, a); },
+      has: function () { return lhas(path); },
+      reset: function () {
+        var o = S.doc.life;
+        for (var i = 0; i < path.length - 1 && o; i++) o = o[path[i]];
+        if (o) delete o[path[path.length - 1]];
+        commit();
+      }
+    };
+  }
+
+  /* Daily Life & Schedule UI (Part 3 & Part 6) */
+  function lifeUI(c) {
+    c.appendChild(el('p', 'lv-p', 'Control Shadow\u2019s daily routine using the phone\u2019s local clock. All settings sync automatically via your existing Supabase settings row (no extra SQL needed).'));
+    c.appendChild(lChk('Enable Daily Life system', ['on']));
+    c.appendChild(lChk('Automatic room & scene transitions', ['autoScene'], 'Bedroom at night, Study Room around morning study time, Playground in the afternoon, warm Evening home.'));
+    c.appendChild(lChk('Strict sleep schedule lock', ['strictSleep'], 'When enabled, refreshing, tapping, or messaging does not wake Shadow before Wake-up time.'));
+    c.appendChild(lSel('Manual scene preview / override', ['sceneOverride'], [
+      ['auto', 'Auto (follow schedule)'],
+      ['bedroom', 'Bedroom'],
+      ['study', 'Study room (math board)'],
+      ['playground', 'Playground'],
+      ['evening', 'Evening home']
+    ], 'Keep on Auto for daily life, or pick one temporarily to preview.'));
+    c.appendChild(lTime('Wake-up time', ['schedule', 'wakeTime']));
+    c.appendChild(lTime('Morning study start', ['schedule', 'studyStart']));
+    c.appendChild(lTime('Morning study end', ['schedule', 'studyEnd']));
+    c.appendChild(lTime('Afternoon playground start', ['schedule', 'playStart']));
+    c.appendChild(lTime('Afternoon playground end', ['schedule', 'playEnd']));
+    c.appendChild(lTime('Evening home start', ['schedule', 'eveningStart']));
+    c.appendChild(lTime('Bedtime (sleep start)', ['schedule', 'sleepStart']));
+    c.appendChild(lChk('Show bedside table & lamp in bedroom', ['nightstand']));
+    c.appendChild(lChk('Show soft window curtains', ['curtains']));
+    c.appendChild(lChk('Show subtle activity badge', ['showBadge']));
+    c.appendChild(lChk('Enable occasional proactive messages', ['proactive']));
+    c.appendChild(lChk('Enable surprise quiz', ['quizEnabled'], 'Quizzes never pop up while sleeping, studying, greeting, or talking.'));
+  }
+
+  /* Personalization & Memories UI (Part 4 & Part 6) */
+  function personaUI(c) {
+    c.appendChild(el('p', 'lv-p', 'Personal details used by Shadow\u2019s Local Brain (offline, no paid AI API). Owner custom replies always take priority over built-in replies.'));
+    var nk = el('input'); nk.type = 'text'; nk.className = 'lv-in'; nk.maxLength = 40; nk.placeholder = 'Nickname (e.g. Anusha)';
+    nk.value = lcur(['persona', 'nickname']) || 'Anusha';
+    nk.onchange = function () { lset(['persona', 'nickname'], nk.value.trim() || 'Anusha'); };
+    c.appendChild(rrow('Nickname for her', nk));
+    c.appendChild(listCard('Shared memories', 'Short lines Shadow can gently bring up when chatting or when she feels bored.', lAcc(['persona', 'memories']), { rows: 2 }));
+    c.appendChild(listCard('Custom fallback replies', 'Used when no exact or topic reply matches.', lAcc(['persona', 'fallbacks']), { rows: 2 }));
+  }
+
+  /* Owner Voice Recorder & Manager (Part 5) — strictly explicit Record click */
+  var OV_BUCKET = 'owner-voice-memories', OV_TBL = 'owner_voice_memories', OV_MAX_BYTES = 5242880;
+  var ovState = { list: [], status: '', rec: null, chunks: [], blob: null, url: '', mime: 'audio/webm', t0: 0, dur: 0, loaded: false, saving: false };
+  function ovNormMime(m) {
+    var b = String(m || 'audio/webm').split(';')[0].trim().toLowerCase();
+    if (b === 'audio/m4a') return 'audio/x-m4a';
+    return ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/x-m4a', 'audio/mpeg'].indexOf(b) >= 0 ? b : 'audio/webm';
+  }
+  function ovUuid() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID().toLowerCase();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  }
+  /* Thin adapter reusing the existing gb-owner-brainctl cfg(), token(), and rest() helpers (no duplicate Supabase client). */
+  function ovClient() {
+    try {
+      var c = cfg();
+      if (!c || !c.url || !c.key) return null;
+      return {
+        storage: {
+          from: function (bucket) {
+            var bk = bucket || OV_BUCKET;
+            return {
+              upload: async function (path, blob, opt) {
+                try {
+                  var t = await token(c);
+                  if (!t) return { error: new Error('Please sign in first.') };
+                  var mime = ovNormMime((opt && opt.contentType) || (blob && blob.type) || 'audio/webm');
+                  var r = await fetch(c.url + '/storage/v1/object/' + bk + '/' + path, {
+                    method: 'POST',
+                    headers: { apikey: c.key, Authorization: 'Bearer ' + t, 'Content-Type': mime, 'x-upsert': opt && opt.upsert === false ? 'false' : 'true' },
+                    body: blob
+                  });
+                  if (!r.ok) {
+                    var txt = ''; try { txt = await r.text(); } catch (e) {}
+                    return { error: new Error(txt || ('Upload failed (' + r.status + ')')) };
+                  }
+                  return { data: { path: path }, error: null };
+                } catch (e) { return { error: e }; }
+              },
+              remove: async function (paths) {
+                try {
+                  var t = await token(c);
+                  if (!t) return { error: new Error('Please sign in first.') };
+                  var arr = Array.isArray(paths) ? paths : [paths];
+                  var lastErr = null;
+                  for (var i = 0; i < arr.length; i++) {
+                    var p = String(arr[i] || '').replace(/^\/+/, '');
+                    if (!p) continue;
+                    var r = await fetch(c.url + '/storage/v1/object/' + bk + '/' + p, {
+                      method: 'DELETE',
+                      headers: { apikey: c.key, Authorization: 'Bearer ' + t }
+                    });
+                    if (!r.ok && r.status !== 404) {
+                      var txt = ''; try { txt = await r.text(); } catch (e) {}
+                      lastErr = new Error(txt || ('Delete failed (' + r.status + ')'));
+                    }
+                  }
+                  return { error: lastErr };
+                } catch (e) { return { error: e }; }
+              }
+            };
+          }
+        },
+        meta: {
+          insert: async function (row) {
+            try {
+              var r = await rest(OV_TBL, {
+                method: 'POST',
+                headers: { Prefer: 'return=representation' },
+                body: JSON.stringify(row)
+              });
+              if (!r.ok) { var txt = ''; try { txt = await r.text(); } catch (e) {} return { error: new Error(txt || ('Metadata save failed (' + r.status + ')')) }; }
+              var data = null; try { data = await r.json(); } catch (e) {}
+              return { data: data, error: null };
+            } catch (e) { return { error: e }; }
+          },
+          update: async function (id, patch) {
+            try {
+              var r = await rest(OV_TBL + '?id=eq.' + encodeURIComponent(id), {
+                method: 'PATCH',
+                headers: { Prefer: 'return=representation' },
+                body: JSON.stringify(patch)
+              });
+              if (!r.ok) { var txt = ''; try { txt = await r.text(); } catch (e) {} return { error: new Error(txt || ('Metadata update failed (' + r.status + ')')) }; }
+              return { error: null };
+            } catch (e) { return { error: e }; }
+          },
+          remove: async function (id) {
+            try {
+              var r = await rest(OV_TBL + '?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+              if (!r.ok && r.status !== 404) { var txt = ''; try { txt = await r.text(); } catch (e) {} return { error: new Error(txt || ('Metadata delete failed (' + r.status + ')')) }; }
+              return { error: null };
+            } catch (e) { return { error: e }; }
+          }
+        }
+      };
+    } catch (e) { return null; }
+  }
+  function ovListLocal() {
+    var a = S.doc.room && Array.isArray(S.doc.room.voices) ? S.doc.room.voices : [];
+    return a;
+  }
+  function ovSaveMeta(list) {
+    var r = S.doc.room = S.doc.room || {};
+    r.voices = list;
+    commit();
+  }
+  function ovUI(c) {
+    c.appendChild(el('p', 'lv-p', 'Record short private voice messages for special days (birthday, anniversary, Eid). Recording starts ONLY after you press Record and allow microphone access. Audio bytes are stored in the private Supabase bucket "owner-voice-memories" (run Supabase-Setup/owner_voice_memories_setup.sql once to enable cloud upload).'));
+    var st = el('p', 'lv-p', ovState.status || 'Ready.');
+    st.style.color = '#f2c879';
+    var titleIn = el('input'); titleIn.type = 'text'; titleIn.className = 'lv-in'; titleIn.maxLength = 60; titleIn.placeholder = 'Recording name (e.g. Birthday wish)';
+    var bar = el('div', 'lv-bar');
+    var bRec = el('button', 'lv-b', '● Record'), bStop = el('button', 'lv-b', '■ Stop'), bSave = el('button', 'lv-b', ovState.saving ? 'Saving…' : 'Save recording');
+    bRec.type = bStop.type = bSave.type = 'button';
+    bRec.disabled = !!ovState.rec || !!ovState.saving;
+    bStop.disabled = !ovState.rec;
+    bSave.disabled = !ovState.blob || !!ovState.saving;
+    var prev = el('audio'); prev.controls = true; prev.style.cssText = 'width:100%;margin:8px 0;display:' + (ovState.url ? 'block' : 'none');
+    if (ovState.url) prev.src = ovState.url;
+
+    bRec.onclick = function () {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        ovState.status = 'Microphone is not supported in this browser.'; st.textContent = ovState.status; return;
+      }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        ovState.chunks = []; ovState.blob = null; ovState.t0 = Date.now();
+        var mt = (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm')) ? 'audio/webm' : '';
+        var mr = mt ? new MediaRecorder(stream, { mimeType: mt }) : new MediaRecorder(stream);
+        ovState.mime = ovNormMime(mr.mimeType || 'audio/webm');
+        ovState.rec = mr;
+        mr.ondataavailable = function (ev) { if (ev.data && ev.data.size > 0) ovState.chunks.push(ev.data); };
+        mr.onstop = function () {
+          stream.getTracks().forEach(function (tr) { tr.stop(); });
+          ovState.dur = Math.min(300, Math.max(0.1, Math.round((Date.now() - ovState.t0) / 100) / 10));
+          ovState.blob = new Blob(ovState.chunks, { type: ovState.mime });
+          if (ovState.url) try { URL.revokeObjectURL(ovState.url); } catch (e) {}
+          ovState.url = URL.createObjectURL(ovState.blob);
+          ovState.rec = null;
+          ovState.status = 'Recorded (' + ovState.dur + ' s). Preview below, then Save.';
+          paint();
+        };
+        mr.start();
+        ovState.status = 'Recording… press Stop when finished.';
+        bRec.disabled = true; bStop.disabled = false; bSave.disabled = true; st.textContent = ovState.status;
+      }).catch(function () {
+        ovState.status = 'Microphone permission denied or no microphone found.'; st.textContent = ovState.status;
+      });
+    };
+    bStop.onclick = function () { if (ovState.rec && ovState.rec.state !== 'inactive') ovState.rec.stop(); };
+    bSave.onclick = function () {
+      if (!ovState.blob || ovState.saving) return;
+      var blob = ovState.blob;
+      if (blob.size <= 0 || blob.size > OV_MAX_BYTES) {
+        ovState.status = 'Recording must be between 1 byte and 5 MB.'; st.textContent = ovState.status; return;
+      }
+      var id = ovUuid();
+      var nm = (titleIn.value.trim() || ('Voice ' + new Date().toLocaleDateString())).slice(0, 80);
+      var mime = ovNormMime(ovState.mime);
+      var ext = mime.indexOf('ogg') >= 0 ? 'ogg' : (mime.indexOf('mp4') >= 0 || mime.indexOf('m4a') >= 0) ? 'm4a' : mime.indexOf('mpeg') >= 0 ? 'mp3' : 'webm';
+      var path = 'owner/' + id + '.' + ext;
+      var dur = Math.min(300, Math.max(0, Number(ovState.dur) || 0));
+      var entry = { id: id, title: nm, audio_path: path, mime_type: mime, size_bytes: blob.size, duration_s: dur, created_at: new Date().toISOString() };
+      var sb = ovClient();
+      if (!sb || !sb.storage) {
+        var localOnly = ovListLocal().slice(); localOnly.push(entry); ovSaveMeta(localOnly);
+        ovState.status = 'Saved locally only. Sign in with Supabase configured to upload audio.';
+        ovState.blob = null; ovState.url = ''; titleIn.value = ''; paint(); return;
+      }
+      ovState.saving = true;
+      ovState.status = 'Uploading private voice recording…';
+      bSave.disabled = true; bRec.disabled = true; st.textContent = ovState.status;
+      sb.storage.from(OV_BUCKET).upload(path, blob, { contentType: mime, upsert: true }).then(function (upRes) {
+        if (upRes && upRes.error) {
+          ovState.saving = false;
+          ovState.status = 'Upload failed (run owner_voice_memories_setup.sql first): ' + upRes.error.message;
+          paint(); return;
+        }
+        return sb.meta.insert({ id: id, title: nm, audio_path: path, mime_type: mime, size_bytes: blob.size, duration_s: dur }).then(function (mRes) {
+          ovState.saving = false;
+          if (mRes && mRes.error) {
+            ovState.status = 'Audio uploaded, but metadata save failed: ' + mRes.error.message;
+            paint(); return;
+          }
+          var list = ovListLocal().slice(); list.push(entry); ovSaveMeta(list);
+          if (ovState.url) try { URL.revokeObjectURL(ovState.url); } catch (e) {}
+          ovState.blob = null; ovState.url = ''; titleIn.value = '';
+          ovState.status = 'Saved & uploaded to private Supabase Storage ✓';
+          paint();
+        });
+      }).catch(function () {
+        ovState.saving = false;
+        ovState.status = 'Upload failed. Check your internet connection and Supabase setup.';
+        paint();
+      });
+    };
+    bar.append(bRec, bStop, bSave);
+    c.append(titleIn, bar, prev, st);
+
+    /* List existing saved voice memories (Rename / Delete) */
+    var list = ovListLocal();
+    if (!list.length) {
+      c.appendChild(el('small', '', 'No voice recordings saved yet.'));
+    } else {
+      list.forEach(function (v, idx) {
+        var row = el('div', 'lv-item');
+        var rn = el('input'); rn.type = 'text'; rn.className = 'lv-in'; rn.value = v.title || ''; rn.maxLength = 60;
+        rn.onchange = function () {
+          var newTitle = (rn.value.trim() || v.title || 'Voice').slice(0, 80);
+          var l = ovListLocal().slice(); l[idx] = Object.assign({}, l[idx], { title: newTitle }); ovSaveMeta(l);
+          var sb = ovClient();
+          if (sb && sb.meta && v.id) {
+            sb.meta.update(v.id, { title: newTitle, updated_at: new Date().toISOString() }).then(function (res) {
+              if (res && res.error) { ovState.status = 'Renamed locally; cloud sync failed: ' + res.error.message; st.textContent = ovState.status; }
+              else { ovState.status = 'Renamed ✓'; st.textContent = ovState.status; }
+            }).catch(function () {});
+          }
+        };
+        var meta = el('small', '', (v.duration_s ? v.duration_s + ' s · ' : '') + 'ID: ' + v.id);
+        var del = el('button', 'lv-b', 'Delete'); del.type = 'button';
+        del.onclick = function () {
+          if (del.dataset.s !== '1') { del.dataset.s = '1'; del.textContent = 'Yes, delete'; setTimeout(function () { del.dataset.s = ''; del.textContent = 'Delete'; }, 3000); return; }
+          var l = ovListLocal().slice(); l.splice(idx, 1); ovSaveMeta(l);
+          var sb = ovClient();
+          if (sb && sb.storage && v.audio_path) try { sb.storage.from(OV_BUCKET).remove([v.audio_path]); } catch (e) {}
+          if (sb && sb.meta && v.id) try { sb.meta.remove(v.id); } catch (e) {}
+          ovState.status = 'Recording deleted.';
+          paint();
+        };
+        var rb = el('div', 'lv-bar'); rb.append(rn, del);
+        row.append(rb, meta);
+        c.appendChild(row);
+      });
+    }
+  }
+
+  var TABS = [['custom', 'Custom replies'], ['open', 'Opening & fixed'], ['pools', 'Built-in replies'], ['kw', 'Keywords'], ['living', 'Shadow behaviour'], ['room', 'Room & wardrobe'], ['msgs', 'Messages'], ['updates', 'Website updates']];
   function paint() {
     var panel = d.getElementById('gbb-panel'); if (!panel) return; var box = panel.querySelector('.gbb-cfgbody'); if (!box) return;
     Array.prototype.forEach.call(panel.querySelectorAll('.gbb-tab'), function (b) { b.classList.toggle('on', b.getAttribute('data-t') === S.tab); b.setAttribute('aria-pressed', b.getAttribute('data-t') === S.tab ? 'true' : 'false'); });
@@ -6373,7 +6764,7 @@ document.addEventListener('keydown', e => {
     box.style.display = S.tab === 'custom' ? 'none' : ''; if (S.tab === 'custom') return;
     var top = box.scrollTop; box.textContent = '';
     if (S.denied) { box.appendChild(el('p', 'gbb2-lead', 'Only Sayed’s Owner account can change Shadow.')); return; }
-    (S.tab === 'open' ? paintOpen : S.tab === 'pools' ? paintPools : S.tab === 'living' ? function (bx) { head(bx, ''); paintLiving(bx); } : S.tab === 'room' ? function (bx) { head(bx, ''); paintRoom(bx); } : S.tab === 'updates' ? function (bx) { head(bx, ''); paintUpdates(bx); } : paintKw)(box); box.scrollTop = top;
+    (S.tab === 'open' ? paintOpen : S.tab === 'pools' ? paintPools : S.tab === 'living' ? function (bx) { head(bx, ''); paintLiving(bx); } : S.tab === 'room' ? function (bx) { head(bx, ''); paintRoom(bx); } : S.tab === 'msgs' ? function (bx) { head(bx, ''); paintMsgs(bx); } : S.tab === 'updates' ? function (bx) { head(bx, ''); paintUpdates(bx); } : paintKw)(box); box.scrollTop = top;
   }
   var CSS = ['.gbb-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 0}', '.gbb-tab{flex:1 1 auto;min-height:40px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}', '.gbb-tab.on{background:linear-gradient(135deg,#f7e3b0,#d8b26a);color:#2a1738;border-color:transparent;font-weight:600}',
     '.gbb2-lead{font-size:13px;line-height:1.5;opacity:.85;margin:6px 2px 12px}', '.gbb2-stat{font-size:13px;text-align:center;padding:6px;border:1px solid rgba(255,255,255,.2);border-radius:999px;margin-bottom:10px}', '.gbb2-stat.ok{color:#9be0b6}.gbb2-stat.wait{color:#f2c773}.gbb2-stat.bad{color:#ff9aa8}',
