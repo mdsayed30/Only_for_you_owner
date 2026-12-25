@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="gb-version" content="r0c0d54b162">
+<meta name="gb-version" content="FINALISM-2027-OWNER">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1F1030">
 <title>ONLY FOR YOU</title>
@@ -6111,6 +6111,300 @@ document.addEventListener('keydown', e => {
     });
     var act = el('div', 'lv-bar'), add = el('button', 'lv-b', '+ Add block'); add.type = 'button'; add.onclick = function () { var l = norm(); l.push({ on: true, from: '10:00', to: '11:00', act: 'tea', label: '' }); save(l); paint(); }; act.appendChild(add); w.appendChild(act); return w;
   }
+  /* ===== V24+ SHADOW LIVING WORLD OWNER CONTROLS (inside existing Shadow behaviour tab) ===== */
+  var W_DEFAULT = {
+    on: true, showBar: true, locationOverride: 'auto',
+    schedule: { gardenStart: '07:30', gardenEnd: '09:30', libraryStart: '11:30', libraryEnd: '14:00', stargazeStart: '21:00', stargazeEnd: '22:30' },
+    hobbies: { painting: true, reading: true, puzzle: true, gardening: true, ball: true, music: true, toys: true, stargazing: true },
+    diary: { on: true, allowVisitorRead: true },
+    surprises: { on: true, minIntervalMin: 18, categories: { drawing: true, note: true, flowers: true, mystery: true, special_day: true, voice: true } },
+    tod: { on: true, truths: [], dares: [] },
+    drawings: []
+  };
+  var W_HOBBIES = [
+    ['painting', 'Painting & drawing'], ['reading', 'Reading'], ['puzzle', 'Puzzle solving'], ['gardening', 'Gardening'],
+    ['ball', 'Ball playing'], ['music', 'Music listening'], ['toys', 'Toy collection'], ['stargazing', 'Stargazing']
+  ];
+  var W_SURP_CATS = [
+    ['drawing', 'Small drawings'], ['note', 'Written notes'], ['flowers', 'Flowers / decor'],
+    ['mystery', 'Mystery / quiz'], ['special_day', 'Special-day greetings'], ['voice', 'Assigned voice messages']
+  ];
+  var W_DARE_ACTS = ['wave', 'laugh', 'stretch', 'window', 'heart', 'play', 'smile', 'surprised'];
+  var W_DIARY_ST = { loading: false, items: null, msg: '', editId: null };
+
+  function wMerge(a, b) {
+    var o = {}, k;
+    for (k in a) o[k] = a[k];
+    if (b && typeof b === 'object' && !Array.isArray(b)) {
+      for (k in b) {
+        if (a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) && b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) o[k] = wMerge(a[k], b[k]);
+        else o[k] = b[k];
+      }
+    }
+    return o;
+  }
+  function wDoc() {
+    if (!S.doc.world || typeof S.doc.world !== 'object' || Array.isArray(S.doc.world)) S.doc.world = {};
+    return wMerge(W_DEFAULT, S.doc.world);
+  }
+  function wSet(path, val) {
+    var w = wDoc(), cur = w;
+    for (var i = 0; i < path.length - 1; i++) {
+      var k = path[i];
+      if (!cur[k] || typeof cur[k] !== 'object') cur[k] = {};
+      cur = cur[k];
+    }
+    cur[path[path.length - 1]] = val;
+    S.doc.world = w;
+    commit();
+  }
+  function wChk(label, path) {
+    var w = wDoc(), cur = w;
+    for (var i = 0; i < path.length; i++) cur = cur ? cur[path[i]] : undefined;
+    var lb = el('label', 'lv-chk'), cb = el('input');
+    cb.type = 'checkbox'; cb.checked = cur !== false;
+    cb.onchange = function () { wSet(path, cb.checked); };
+    lb.append(cb, el('span', '', label));
+    return lb;
+  }
+  function wSel(label, path, opts) {
+    var w = wDoc(), cur = w;
+    for (var i = 0; i < path.length; i++) cur = cur ? cur[path[i]] : undefined;
+    var wrap = el('div', 'lv-row'), sl = el('select', 'lv-in');
+    opts.forEach(function (o) { var op = el('option'); op.value = o[0]; op.textContent = o[1]; if (String(cur) === o[0]) op.selected = true; sl.appendChild(op); });
+    sl.onchange = function () { wSet(path, sl.value); };
+    wrap.append(el('div', 'lv-l', label), sl);
+    return wrap;
+  }
+  function wTime(label, path) {
+    var w = wDoc(), cur = w;
+    for (var i = 0; i < path.length; i++) cur = cur ? cur[path[i]] : undefined;
+    var wrap = el('div', 'lv-row'), inp = el('input', 'lv-in');
+    inp.type = 'time'; inp.value = String(cur || '');
+    inp.onchange = function () { wSet(path, inp.value); };
+    wrap.append(el('div', 'lv-l', label), inp);
+    return wrap;
+  }
+  function wNum(label, path, mn, mx, st) {
+    var w = wDoc(), cur = w;
+    for (var i = 0; i < path.length; i++) cur = cur ? cur[path[i]] : undefined;
+    var wrap = el('div', 'lv-row'), inp = el('input', 'lv-in');
+    inp.type = 'number'; inp.min = mn; inp.max = mx; inp.step = st || 1;
+    inp.value = cur == null ? '' : cur;
+    inp.onchange = function () { var v = Math.max(mn, Math.min(mx, Number(inp.value) || mn)); inp.value = v; wSet(path, v); };
+    wrap.append(el('div', 'lv-l', label), inp);
+    return wrap;
+  }
+  async function wLoadDiary() {
+    W_DIARY_ST.loading = true; W_DIARY_ST.msg = 'Loading Shadow diary…'; paint();
+    try {
+      var r = await rest('shadow_diary?select=id,entry_date,time_slot,location,hobby,mood,title,body,created_at&order=entry_date.desc,created_at.desc&limit=50');
+      if (r.status === 404) { W_DIARY_ST.items = []; W_DIARY_ST.msg = 'Run Supabase-Setup/shadow_living_world_setup.sql first to enable diary sync.'; return; }
+      if (!r.ok) { W_DIARY_ST.msg = 'Could not load diary (HTTP ' + r.status + ').'; return; }
+      var rows = await r.json();
+      W_DIARY_ST.items = Array.isArray(rows) ? rows : [];
+      W_DIARY_ST.msg = W_DIARY_ST.items.length ? (W_DIARY_ST.items.length + ' entries loaded.') : 'No diary entries yet.';
+    } catch (e) { W_DIARY_ST.msg = 'Offline or connection unavailable.'; }
+    finally { W_DIARY_ST.loading = false; paint(); }
+  }
+  async function wSaveDiary(id, title, body) {
+    W_DIARY_ST.msg = 'Saving…'; paint();
+    try {
+      var r = await rest('shadow_diary?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ title: title, body: body }), headers: { Prefer: 'return=minimal' } });
+      if (!r.ok) { W_DIARY_ST.msg = 'Save failed (HTTP ' + r.status + ').'; paint(); return; }
+      W_DIARY_ST.editId = null;
+      await wLoadDiary();
+    } catch (e) { W_DIARY_ST.msg = 'Could not save entry.'; paint(); }
+  }
+  async function wDelDiary(id) {
+    if (!confirm('Delete this diary entry permanently?')) return;
+    W_DIARY_ST.msg = 'Deleting…'; paint();
+    try {
+      var r = await rest('shadow_diary?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+      if (!r.ok) { W_DIARY_ST.msg = 'Delete failed (HTTP ' + r.status + ').'; paint(); return; }
+      await wLoadDiary();
+    } catch (e) { W_DIARY_ST.msg = 'Could not delete entry.'; paint(); }
+  }
+
+  function worldUI(b) {
+    function wCard(key, title, fn) {
+      var c = el('div', 'lv-card'), hd = el('button', 'lv-hd');
+      hd.type = 'button'; hd.textContent = title;
+      hd.setAttribute('aria-expanded', S.lv === key ? 'true' : 'false');
+      hd.onclick = function () { S.lv = S.lv === key ? null : key; paint(); };
+      c.appendChild(hd);
+      if (S.lv === key) { var inner = el('div', 'lv-sec'); fn(inner); c.appendChild(inner); }
+      b.appendChild(c);
+    }
+
+    var ruleBox = el('div', 'lv-card');
+    ruleBox.style.padding = '8px 10px';
+    ruleBox.appendChild(el('div', 'lv-l', 'Strict Interaction Rule (Locked)'));
+    ruleBox.appendChild(el('p', 'lv-p', 'Anusha is Shadow\u2019s only Visitor conversation partner. Sayed is Owner/admin only. Shadow\u2019s personal diary is stored separately from Anusha\u2019s chat history.'));
+    b.appendChild(ruleBox);
+
+    wCard('w_env', 'Living World & Locations', function (c) {
+      c.appendChild(wChk('Living World expansion ON', ['on']));
+      c.appendChild(wChk('Show quick action bar (Diary / Surprise / Truth or Dare) in Shadow room', ['showBar']));
+      c.appendChild(wSel('Location mode', ['locationOverride'], [
+        ['auto', 'Automatic (follows daily schedule)'], ['bedroom', 'Bedroom'], ['study', 'Study Corner'],
+        ['garden', 'Garden'], ['playground', 'Playground'], ['library', 'Library'], ['stargaze', 'Night Stargazing']
+      ]));
+      c.appendChild(el('div', 'lv-l', 'Daily Location Windows'));
+      c.appendChild(wTime('Garden start', ['schedule', 'gardenStart']));
+      c.appendChild(wTime('Garden end', ['schedule', 'gardenEnd']));
+      c.appendChild(wTime('Library start', ['schedule', 'libraryStart']));
+      c.appendChild(wTime('Library end', ['schedule', 'libraryEnd']));
+      c.appendChild(wTime('Stargazing start', ['schedule', 'stargazeStart']));
+      c.appendChild(wTime('Stargazing end', ['schedule', 'stargazeEnd']));
+    });
+
+    wCard('w_hob', 'Personal Hobbies (8)', function (c) {
+      c.appendChild(el('p', 'lv-p', 'Shadow picks an enabled hobby automatically based on location, schedule, and mood—avoiding repeating the same hobby back to back.'));
+      W_HOBBIES.forEach(function (h) { c.appendChild(wChk(h[1], ['hobbies', h[0]])); });
+    });
+
+    wCard('w_surp', 'Random Surprise System', function (c) {
+      c.appendChild(wChk('Random surprises ON', ['surprises', 'on']));
+      c.appendChild(wNum('Minimum minutes between surprises', ['surprises', 'minIntervalMin'], 3, 240, 1));
+      c.appendChild(el('div', 'lv-l', 'Enabled Surprise Categories'));
+      W_SURP_CATS.forEach(function (s) { c.appendChild(wChk(s[1], ['surprises', 'categories', s[0]])); });
+    });
+
+    wCard('w_diary', 'Shadow Personal Diary (Separate from Chat)', function (c) {
+      c.appendChild(wChk('Record daily diary entries', ['diary', 'on']));
+      c.appendChild(wChk('Allow Anusha to view Shadow\u2019s diary (read-only)', ['diary', 'allowVisitorRead']));
+      var bar = el('div', 'lv-bar'), loadBtn = el('button', 'lv-b', W_DIARY_ST.loading ? 'Loading…' : 'Load Diary Entries');
+      loadBtn.type = 'button'; loadBtn.disabled = W_DIARY_ST.loading;
+      loadBtn.onclick = function () { wLoadDiary(); };
+      bar.appendChild(loadBtn); c.appendChild(bar);
+      if (W_DIARY_ST.msg) c.appendChild(el('small', '', W_DIARY_ST.msg));
+      if (Array.isArray(W_DIARY_ST.items) && W_DIARY_ST.items.length) {
+        W_DIARY_ST.items.forEach(function (it) {
+          var row = el('div', 'lv-card'); row.style.padding = '8px'; row.style.marginTop = '6px';
+          if (W_DIARY_ST.editId === it.id) {
+            var ti = el('input', 'lv-in'); ti.value = it.title || '';
+            var bd = el('textarea', 'lv-in'); bd.rows = 3; bd.value = it.body || '';
+            var sv = el('button', 'lv-b', 'Save'), cn = el('button', 'lv-b', 'Cancel');
+            sv.type = cn.type = 'button';
+            sv.onclick = function () { wSaveDiary(it.id, ti.value.trim(), bd.value.trim()); };
+            cn.onclick = function () { W_DIARY_ST.editId = null; paint(); };
+            var eb = el('div', 'lv-bar'); eb.append(sv, cn);
+            row.append(ti, bd, eb);
+          } else {
+            row.appendChild(el('div', 'lv-l', (it.entry_date || '') + ' • ' + (it.title || 'Diary note')));
+            row.appendChild(el('p', 'lv-p', it.body || ''));
+            var ab = el('div', 'lv-bar'), ed = el('button', 'lv-b', 'Edit'), dl = el('button', 'lv-b', 'Delete');
+            ed.type = dl.type = 'button';
+            ed.onclick = function () { W_DIARY_ST.editId = it.id; paint(); };
+            dl.onclick = function () { wDelDiary(it.id); };
+            ab.append(ed, dl); row.appendChild(ab);
+          }
+          c.appendChild(row);
+        });
+      }
+    });
+
+    wCard('w_tod', 'Truth or Dare Game Manager', function (c) {
+      c.appendChild(wChk('Truth or Dare game ON (voluntary, safe & age-appropriate)', ['tod', 'on']));
+      var w = wDoc(), truths = Array.isArray(w.tod.truths) ? w.tod.truths.slice() : [], dares = Array.isArray(w.tod.dares) ? w.tod.dares.slice() : [];
+      c.appendChild(el('div', 'lv-l', 'Custom Truth Questions (' + truths.length + ')'));
+      truths.forEach(function (t, idx) {
+        var r = el('div', 'lv-row');
+        var q = el('input', 'lv-in'); q.placeholder = 'Truth question'; q.value = t.q || '';
+        q.onchange = function () { truths[idx].q = q.value.trim(); wSet(['tod', 'truths'], truths); };
+        var sa = el('input', 'lv-in'); sa.placeholder = 'Shadow\u2019s answer (optional)'; sa.value = t.sa || '';
+        sa.onchange = function () { truths[idx].sa = sa.value.trim(); wSet(['tod', 'truths'], truths); };
+        var on = el('input'); on.type = 'checkbox'; on.checked = t.on !== false;
+        on.onchange = function () { truths[idx].on = on.checked; wSet(['tod', 'truths'], truths); };
+        var rm = el('button', 'lv-b', 'Remove'); rm.type = 'button';
+        rm.onclick = function () { truths.splice(idx, 1); wSet(['tod', 'truths'], truths); paint(); };
+        var bar = el('div', 'lv-bar'); bar.append(on, el('small', '', 'On'), rm);
+        r.append(q, sa, bar); c.appendChild(r);
+      });
+      var addT = el('button', 'lv-b', '+ Add Truth'); addT.type = 'button';
+      addT.onclick = function () { truths.push({ id: 'ct_' + Date.now(), on: true, q: 'Ajke kon chhoto jinis tomay hasalo?', sa: 'Tomar sathe kotha bolar shomoy-i ami shobcheye khushi thaki!' }); wSet(['tod', 'truths'], truths); paint(); };
+      c.appendChild(addT);
+
+      c.appendChild(el('div', 'lv-l', 'Custom Dare Challenges (' + dares.length + ')'));
+      dares.forEach(function (dr, idx) {
+        var r = el('div', 'lv-row');
+        var tx = el('input', 'lv-in'); tx.placeholder = 'Safe dare challenge'; tx.value = dr.t || '';
+        tx.onchange = function () { dares[idx].t = tx.value.trim(); wSet(['tod', 'dares'], dares); };
+        var ac = el('select', 'lv-in');
+        W_DARE_ACTS.forEach(function (a) { var op = el('option'); op.value = a; op.textContent = a; if ((dr.act || 'wave') === a) op.selected = true; ac.appendChild(op); });
+        ac.onchange = function () { dares[idx].act = ac.value; wSet(['tod', 'dares'], dares); };
+        var on = el('input'); on.type = 'checkbox'; on.checked = dr.on !== false;
+        on.onchange = function () { dares[idx].on = on.checked; wSet(['tod', 'dares'], dares); };
+        var rm = el('button', 'lv-b', 'Remove'); rm.type = 'button';
+        rm.onclick = function () { dares.splice(idx, 1); wSet(['tod', 'dares'], dares); paint(); };
+        var bar = el('div', 'lv-bar'); bar.append(on, el('small', '', 'On'), ac, rm);
+        r.append(tx, bar); c.appendChild(r);
+      });
+      var addD = el('button', 'lv-b', '+ Add Dare'); addD.type = 'button';
+      addD.onclick = function () { dares.push({ id: 'cd_' + Date.now(), on: true, t: 'Shadow: ekta mishti Hello wave koro!', act: 'wave' }); wSet(['tod', 'dares'], dares); paint(); };
+      c.appendChild(addD);
+    });
+
+    wCard('w_draw', 'Drawing Manager (Owner Illustrations)', function (c) {
+      c.appendChild(el('p', 'lv-p', 'Create and manage Shadow’s custom SVG or small image drawings (max 60 KB). Only enabled drawings appear on Visitor. Existing built-in drawings remain as fallback.'));
+      var w = wDoc(), drs = Array.isArray(w.drawings) ? w.drawings.slice() : [];
+      function wSafeSvg(s) {
+        s = String(s || '').trim();
+        if (!/^<svg[\s>]/i.test(s)) return '';
+        return s.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/javascript:/gi, '');
+      }
+      function wSafeImg(u) {
+        u = String(u || '').trim();
+        return /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(u) && u.length <= 85000 ? u : '';
+      }
+      drs.forEach(function (dr, idx) {
+        var r = el('div', 'lv-card'); r.style.padding = '8px'; r.style.marginTop = '6px';
+        var ti = el('input', 'lv-in'); ti.placeholder = 'Drawing title'; ti.value = dr.title || '';
+        ti.onchange = function () { drs[idx].title = ti.value.trim(); wSet(['drawings'], drs); };
+        var cap = el('input', 'lv-in'); cap.placeholder = 'Personal caption / message'; cap.value = dr.caption || '';
+        cap.onchange = function () { drs[idx].caption = cap.value.trim(); wSet(['drawings'], drs); };
+        var wh = el('select', 'lv-in');
+        [['any', 'Any time'], ['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening'], ['night', 'Night'], ['surprise', 'Surprise only']].forEach(function (o) {
+          var op = el('option'); op.value = o[0]; op.textContent = o[1]; if ((dr.when || 'any') === o[0]) op.selected = true; wh.appendChild(op);
+        });
+        wh.onchange = function () { drs[idx].when = wh.value; wSet(['drawings'], drs); };
+        var svgIn = el('textarea', 'lv-in'); svgIn.rows = 3; svgIn.placeholder = 'Paste <svg ...>...</svg> markup (or upload a small PNG/JPG/WebP below)'; svgIn.value = dr.svg || '';
+        svgIn.onchange = function () { drs[idx].svg = wSafeSvg(svgIn.value); wSet(['drawings'], drs); paint(); };
+        var fileIn = el('input'); fileIn.type = 'file'; fileIn.accept = 'image/png,image/jpeg,image/webp';
+        fileIn.onchange = function () {
+          var f = fileIn.files && fileIn.files[0]; if (!f) return;
+          if (f.size > 61440) { alert('Image must be 60 KB or smaller.'); fileIn.value = ''; return; }
+          var fr = new FileReader();
+          fr.onload = function () { var safe = wSafeImg(fr.result); if (!safe) { alert('Unsupported image format.'); return; } drs[idx].img = safe; drs[idx].svg = ''; wSet(['drawings'], drs); paint(); };
+          fr.readAsDataURL(f);
+        };
+        var prev = el('div'); prev.style.margin = '6px 0'; prev.style.textAlign = 'center';
+        var ss = wSafeSvg(dr.svg), si = wSafeImg(dr.img);
+        if (ss) { prev.innerHTML = ss; var sv = prev.querySelector('svg'); if (sv) { sv.style.maxWidth = '160px'; sv.style.maxHeight = '105px'; sv.style.borderRadius = '8px'; sv.style.background = '#17102f'; } }
+        else if (si) { var im = el('img'); im.src = si; im.style.maxWidth = '160px'; im.style.maxHeight = '105px'; im.style.borderRadius = '8px'; prev.appendChild(im); }
+        var onCb = el('input'); onCb.type = 'checkbox'; onCb.checked = dr.on !== false;
+        onCb.onchange = function () { drs[idx].on = onCb.checked; wSet(['drawings'], drs); };
+        var rm = el('button', 'lv-b', 'Delete'); rm.type = 'button';
+        rm.onclick = function () { if (!confirm('Delete this drawing?')) return; drs.splice(idx, 1); wSet(['drawings'], drs); paint(); };
+        var bar = el('div', 'lv-bar'); bar.append(onCb, el('small', '', 'Enabled'), wh, rm);
+        r.append(ti, cap, svgIn, fileIn, prev, bar);
+        c.appendChild(r);
+      });
+      var addDr = el('button', 'lv-b', '+ Add Drawing'); addDr.type = 'button';
+      addDr.onclick = function () {
+        drs.push({
+          id: 'cdrw_' + Date.now(), on: true, when: 'any',
+          title: 'Little Star Note',
+          caption: 'Tomar jonno chhoto ekta chobi!',
+          svg: '<svg viewBox="0 0 176 122" xmlns="http://www.w3.org/2000/svg"><rect width="176" height="122" fill="#17102f"/><circle cx="88" cy="56" r="24" fill="#f2c879"/><circle cx="96" cy="50" r="21" fill="#17102f"/><circle cx="126" cy="36" r="3" fill="#fff"/></svg>'
+        });
+        wSet(['drawings'], drs); paint();
+      };
+      c.appendChild(addDr);
+    });
+  }
+
   function paintLiving(b) {
     b.appendChild(el('p', 'lv-p', 'Everything Shadow does with its body, face and room, controlled here without code. Changes reach Anusha\u2019s phone automatically (about every 30 seconds while she is online) and are kept on her phone for offline use. Nothing here is a fake button: each behaviour is triggered by what she writes, what a reply says, the weather/clock settings below, or the idle routine.'));
     function card(key, title, fn) { var c = el('div', 'lv-card'), hd = el('button', 'lv-hd'); hd.type = 'button'; hd.textContent = title; hd.setAttribute('aria-expanded', S.lv === key ? 'true' : 'false'); hd.onclick = function () { S.lv = S.lv === key ? null : key; paint(); }; c.appendChild(hd); if (S.lv === key) { var inner = el('div', 'lv-sec'); fn(inner); c.appendChild(inner); } b.appendChild(c); }
@@ -6157,6 +6451,7 @@ document.addEventListener('keydown', e => {
       c.appendChild(lsel('Sky', ['env', 'sky'], [['auto', 'Automatic (day/night by the phone clock)'], ['day', 'Always day'], ['night', 'Always night']]));
       c.appendChild(lsel('Room colour', ['env', 'tint'], [['night', 'Night (original)'], ['warm', 'Warm plum'], ['blue', 'Deep blue'], ['rose', 'Rose'], ['forest', 'Forest']])); c.appendChild(lreset(null, 'env'));
     });
+    worldUI(b);
   }
 
 
@@ -6413,14 +6708,71 @@ document.addEventListener('keydown', e => {
       else { MS.msg = (r.status === 401 || r.status === 403) ? 'Delete is not allowed yet. Run Supabase-Setup/shadow_messages_owner_delete.sql once in Supabase (README-FINAL.md).' : 'Delete failed (' + r.status + ').'; MS.ok = false; paint(); }
     }).catch(function (e) { MS.busy = false; MS.msg = e.kind === 'net' ? 'You are offline.' : (e.message || 'Delete failed.'); MS.ok = false; paint(); });
   }
+  function msgDeleteIds(ids) {
+    if (!ids || !ids.length) return;
+    MS.busy = true; MS.msg = 'Deleting ' + ids.length + ' message(s)…'; MS.ok = true; paint();
+    var q = 'id=in.(' + ids.map(encodeURIComponent).join(',') + ')';
+    rest('shadow_messages?' + q, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).then(function (r) {
+      MS.busy = false;
+      if (r.ok || r.status === 204) {
+        MS.sel = {};
+        if (Array.isArray(MS.rows)) MS.rows = MS.rows.filter(function (x) { return ids.indexOf(x.id) < 0; });
+        MS.msg = 'Deleted ' + ids.length + ' Shadow message(s). Diary and Anusha↔Sayed chat were not affected.'; MS.ok = true; msgCount();
+      } else { MS.msg = (r.status === 401 || r.status === 403) ? 'Delete not allowed yet. Run Supabase-Setup/shadow_messages_owner_delete.sql once.' : 'Delete failed (' + r.status + ').'; MS.ok = false; paint(); }
+    }).catch(function () { MS.busy = false; MS.msg = 'Offline or delete failed.'; MS.ok = false; paint(); });
+  }
+  function msgDeleteToday() {
+    var d = new Date(), y = d.getFullYear(), m = ('0' + (d.getMonth() + 1)).slice(-2), dy = ('0' + d.getDate()).slice(-2);
+    var startIso = new Date(y + '-' + m + '-' + dy + 'T00:00:00+06:00').toISOString();
+    MS.busy = true; MS.msg = 'Deleting today\u2019s Shadow conversation…'; MS.ok = true; paint();
+    rest('shadow_messages?at=gte.' + encodeURIComponent(startIso), { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).then(function (r) {
+      MS.busy = false;
+      if (r.ok || r.status === 204) { MS.sel = {}; MS.rows = null; MS.msg = 'Deleted today\u2019s Shadow messages. Personal Diary & Anusha↔Sayed chat untouched.'; MS.ok = true; msgCount(); }
+      else { MS.msg = (r.status === 401 || r.status === 403) ? 'Delete not allowed yet. Run shadow_messages_owner_delete.sql once.' : 'Delete failed (' + r.status + ').'; MS.ok = false; paint(); }
+    }).catch(function () { MS.busy = false; MS.msg = 'Offline or delete failed.'; MS.ok = false; paint(); });
+  }
+  function msgLoadRows() {
+    MS.busy = true; MS.msg = 'Loading latest messages…'; MS.ok = true; paint();
+    rest('shadow_messages?select=id,at,who,text&order=at.desc,id.desc&limit=100').then(function (r) {
+      MS.busy = false;
+      if (!r.ok) { MS.msg = 'Could not load messages (' + r.status + ').'; MS.ok = false; paint(); return; }
+      return r.json().then(function (rows) { MS.rows = Array.isArray(rows) ? rows : []; MS.sel = {}; MS.msg = 'Loaded ' + MS.rows.length + ' recent Shadow messages.'; MS.ok = true; paint(); });
+    }).catch(function () { MS.busy = false; MS.msg = 'Offline or load failed.'; MS.ok = false; paint(); });
+  }
   function paintMsgs(b) {
     var c = el('div', 'lv-card'), s = el('div', 'lv-sec'); s.appendChild(el('div', 'lv-l', 'Shadow messages stored in Supabase'));
-    s.appendChild(el('p', 'lv-p', MS.n == null ? (MS.busy ? 'Counting\u2026' : 'Press Refresh to count.') : MS.n + ' message' + (MS.n === 1 ? '' : 's') + ' (what Anusha wrote and what Shadow answered).'));
-    s.appendChild(el('small', '', 'Deleting removes them from Supabase for good. Copies already saved on a phone stay on that phone.'));
+    s.appendChild(el('p', 'lv-p', MS.n == null ? (MS.busy ? 'Counting\u2026' : 'Press Refresh to count.') : MS.n + ' message' + (MS.n === 1 ? '' : 's') + ' (Shadow chat only — separate from Personal Diary and Anusha\u2194Sayed chat).'));
+    s.appendChild(el('small', '', 'Only the authenticated Owner can delete messages. Deleting removes them from Supabase.'));
     var bar = el('div', 'lv-bar');
     function btn(label, fn, danger) { var x = el('button', 'lv-b', label); x.type = 'button'; x.disabled = MS.busy; x.onclick = function () { if (danger) { if (x.dataset.s !== '1') { x.dataset.s = '1'; x.textContent = 'Tap again to delete'; setTimeout(function () { x.dataset.s = ''; x.textContent = label; }, 3500); return; } } fn(); }; return x; }
-    bar.append(btn('Refresh', msgCount), btn('Delete older than 30 days', function () { msgDelete(30); }, true), btn('Delete older than 7 days', function () { msgDelete(7); }, true), btn('Delete ALL', function () { msgDelete(0); }, true)); s.appendChild(bar);
+    var selIds = Object.keys(MS.sel || {}).filter(function (k) { return MS.sel[k]; });
+    bar.append(
+      btn('Refresh', msgCount),
+      btn('Load Messages (Select/Delete)', msgLoadRows),
+      btn('Delete Today', msgDeleteToday, true),
+      btn('Delete older than 30 days', function () { msgDelete(30); }, true),
+      btn('Delete older than 7 days', function () { msgDelete(7); }, true),
+      btn('Delete ALL', function () { msgDelete(0); }, true)
+    );
+    if (selIds.length) bar.appendChild(btn('Delete Selected (' + selIds.length + ')', function () { msgDeleteIds(selIds); }, true));
+    s.appendChild(bar);
     if (MS.msg) { var m = el('div', 'gbb2-stat ' + (MS.ok ? 'ok' : 'bad'), MS.msg); m.setAttribute('role', 'status'); s.appendChild(m); }
+    if (Array.isArray(MS.rows) && MS.rows.length) {
+      var list = el('div'); list.style.marginTop = '8px'; list.style.maxHeight = '320px'; list.style.overflowY = 'auto';
+      MS.rows.forEach(function (row) {
+        var card = el('div', 'lv-card'); card.style.padding = '6px 8px'; card.style.marginTop = '5px';
+        var top = el('div', 'lv-bar');
+        var cb = el('input'); cb.type = 'checkbox'; cb.checked = !!(MS.sel && MS.sel[row.id]);
+        cb.onchange = function () { MS.sel = MS.sel || {}; MS.sel[row.id] = cb.checked; paint(); };
+        var ts = ''; try { ts = new Date(row.at).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', hour12: true }); } catch (e) { ts = String(row.at || ''); }
+        var del1 = el('button', 'lv-b', 'Delete'); del1.type = 'button'; del1.disabled = MS.busy;
+        del1.onclick = function () { if (confirm('Delete this single Shadow message?')) msgDeleteIds([row.id]); };
+        top.append(cb, el('small', '', (row.who === 'shadow' ? 'Shadow' : 'Anusha') + ' · ' + ts), del1);
+        card.append(top, el('p', 'lv-p', String(row.text || '')));
+        list.appendChild(card);
+      });
+      s.appendChild(list);
+    }
     c.appendChild(s); b.appendChild(c);
     if (MS.n == null && !MS.busy && !MS.load) { MS.load = true; setTimeout(msgCount, 50); }
   }
@@ -6756,7 +7108,131 @@ document.addEventListener('keydown', e => {
     }
   }
 
-  var TABS = [['custom', 'Custom replies'], ['open', 'Opening & fixed'], ['pools', 'Built-in replies'], ['kw', 'Keywords'], ['living', 'Shadow behaviour'], ['room', 'Room & wardrobe'], ['msgs', 'Messages'], ['updates', 'Website updates']];
+  
+  function studyDef() {
+    return {
+      enabled: true,
+      portraitEnabled: true,
+      greetWords: ['hello', 'hi', 'hii', 'hey', 'assalamu alaikum', 'salam', 'assalamualaikum', 'good morning', 'good afternoon', 'good evening'],
+      arrivalLines: ['Anusha, I Love You ❤️', 'You make every day brighter.', 'Always glad you are here.'],
+      subjects: [
+        { id: 'math', name: 'Mathematics', enabled: true, startHour: 6, endHour: 12, durationSec: 22, lessons: [
+          { id: 'm1', enabled: true, title: 'Morning Math Practice', lines: ['12 + 8 = 20', '7 × 6 = 42', '20 + 42 = 62'], diagram: 'none', explain: 'Add first, then multiply to solve step by step.', say: 'Let me solve this equation!' }
+        ]},
+        { id: 'biology', name: 'Biology', enabled: true, startHour: 6, endHour: 22, durationSec: 26, lessons: [
+          { id: 'b1', enabled: true, title: 'Parts of a Flower', lines: [], diagram: 'flower', explain: 'Petals attract bees; stem carries water to leaves.', say: 'Drawing a flower and labeling every part!' },
+          { id: 'b2', enabled: true, title: 'Photosynthesis Leaf', lines: [], diagram: 'leaf', explain: 'Leaves use sunlight and CO₂ to make food & O₂.', say: 'Sunlight helps green leaves breathe out oxygen.' }
+        ]},
+        { id: 'science', name: 'General Science', enabled: true, startHour: 6, endHour: 22, durationSec: 25, lessons: [
+          { id: 's1', enabled: true, title: 'Structure of an Atom', lines: [], diagram: 'atom', explain: 'Electrons orbit a tiny central nucleus.', say: 'Everything around us is made of tiny atoms!' },
+          { id: 's2', enabled: true, title: 'The Water Cycle', lines: [], diagram: 'water', explain: 'Sun warms water → vapor → cloud → gentle rain.', say: 'Look how rain returns softly to the earth.' }
+        ]},
+        { id: 'english', name: 'English', enabled: true, startHour: 6, endHour: 22, durationSec: 22, lessons: [
+          { id: 'e1', enabled: true, title: 'Word of the Day', lines: ['Word: Serene', 'Spell: S-E-R-E-N-E', 'Meaning: Calm & peaceful'], diagram: 'none', explain: 'Example: A serene morning feels warm and quiet.', say: 'Serene means calm and peaceful.' }
+        ]},
+        { id: 'drawing', name: 'Drawing', enabled: true, startHour: 6, endHour: 22, durationSec: 28, lessons: [
+          { id: 'd_anusha', enabled: true, title: 'Portrait of Anusha', lines: [], diagram: 'portrait', explain: 'For Anusha — her eyes, smile & lavender flower ✨', say: 'Sketching someone special!' },
+          { id: 'd_heart', enabled: true, title: 'Heart & Star Sketch', lines: [], diagram: 'heart', explain: 'Simple curves make a warm glowing heart.', say: 'Drawing a little heart and star.' }
+        ]}
+      ]
+    };
+  }
+  function sGet() {
+    if (!S.doc.studySystem || typeof S.doc.studySystem !== 'object') S.doc.studySystem = studyDef();
+    var st = S.doc.studySystem;
+    if (!Array.isArray(st.subjects)) st.subjects = studyDef().subjects;
+    if (!Array.isArray(st.greetWords)) st.greetWords = studyDef().greetWords;
+    if (!Array.isArray(st.arrivalLines)) st.arrivalLines = studyDef().arrivalLines;
+    return st;
+  }
+  function sSave() { commit(); }
+  function paintStudy(box) {
+    var st = sGet();
+    var kb = Math.round((JSON.stringify(S.doc).length) / 1024);
+    box.appendChild(el('p', 'gbb2-lead', 'Control Shadow’s multi-subject study blackboard, diagrams, greeting pause words, and Anusha’s special portrait. Saved directly in shadow_brain_config (' + kb + ' KB / 390 KB limit).'));
+
+    var gWrap = el('div', 'lv-item');
+    var bar = el('div', 'lv-bar');
+    var tOn = el('input'); tOn.type = 'checkbox'; tOn.checked = st.enabled !== false;
+    tOn.onchange = function () { st.enabled = tOn.checked; sSave(); };
+    var lOn = el('label', 'lv-sw'); lOn.append(tOn, d.createTextNode(' Enable Multi-Subject Study'));
+    var tPor = el('input'); tPor.type = 'checkbox'; tPor.checked = st.portraitEnabled !== false;
+    tPor.onchange = function () { st.portraitEnabled = tPor.checked; sSave(); };
+    var lPor = el('label', 'lv-sw'); lPor.append(tPor, d.createTextNode(' Enable Anusha Portrait'));
+    bar.append(lOn, lPor); gWrap.appendChild(bar);
+
+    var gwLbl = el('div', 'lv-meta', 'Greeting words that immediately pause studying (comma-separated):');
+    var gwIn = el('input'); gwIn.type = 'text'; gwIn.className = 'lv-in'; gwIn.value = st.greetWords.join(', ');
+    gwIn.onchange = function () { st.greetWords = gwIn.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); sSave(); };
+
+    var arLbl = el('div', 'lv-meta', 'Anusha arrival board lines (one per line, up to 3):');
+    var arIn = el('textarea'); arIn.className = 'lv-in'; arIn.rows = 3; arIn.value = st.arrivalLines.join('\n');
+    arIn.onchange = function () { st.arrivalLines = arIn.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 3); sSave(); };
+    gWrap.append(gwLbl, gwIn, arLbl, arIn);
+    box.appendChild(gWrap);
+
+    var addSubj = el('button', 'gbb-btn', '+ Add Custom Subject');
+    addSubj.type = 'button'; addSubj.style.margin = '8px 0';
+    addSubj.onclick = function () {
+      st.subjects.push({ id: 'custom_' + Date.now(), name: 'New Subject', enabled: true, startHour: 6, endHour: 22, durationSec: 22, lessons: [{ id: 'l_' + Date.now(), enabled: true, title: 'New Lesson', lines: ['Line 1', 'Line 2', 'Line 3'], diagram: 'none', explain: 'Explanation here', say: '' }] });
+      sSave(); paint();
+    };
+    box.appendChild(addSubj);
+
+    st.subjects.forEach(function (subj, si) {
+      var card = el('div', 'lv-item' + (subj.enabled === false ? ' off' : ''));
+      var sb = el('div', 'lv-bar');
+      var cb = el('input'); cb.type = 'checkbox'; cb.checked = subj.enabled !== false;
+      cb.onchange = function () { subj.enabled = cb.checked; sSave(); paint(); };
+      var nm = el('input'); nm.type = 'text'; nm.className = 'lv-in'; nm.value = subj.name || ''; nm.placeholder = 'Subject name';
+      nm.onchange = function () { subj.name = nm.value.trim() || 'Subject'; sSave(); };
+      var dur = el('input'); dur.type = 'number'; dur.className = 'lv-in'; dur.style.maxWidth = '74px'; dur.min = 10; dur.max = 180; dur.value = subj.durationSec || 24; dur.title = 'Duration (sec)';
+      dur.onchange = function () { subj.durationSec = Math.max(10, Math.min(180, Number(dur.value) || 24)); sSave(); };
+      var delS = el('button', 'gbb-btn', 'Delete'); delS.type = 'button';
+      delS.onclick = function () { st.subjects.splice(si, 1); sSave(); paint(); };
+      sb.append(cb, nm, dur, delS);
+      card.appendChild(sb);
+
+      (subj.lessons || []).forEach(function (les, li) {
+        var lr = el('div', 'lv-sub'); lr.style.cssText = 'border-top:1px solid rgba(255,255,255,.12);padding-top:6px;margin-top:6px';
+        var lb = el('div', 'lv-bar');
+        var lcb = el('input'); lcb.type = 'checkbox'; lcb.checked = les.enabled !== false;
+        lcb.onchange = function () { les.enabled = lcb.checked; sSave(); };
+        var lt = el('input'); lt.type = 'text'; lt.className = 'lv-in'; lt.value = les.title || ''; lt.placeholder = 'Lesson title';
+        lt.onchange = function () { les.title = lt.value.trim(); sSave(); };
+        var sel = el('select'); sel.className = 'lv-in'; sel.style.maxWidth = '130px';
+        [['none', 'Text / Math'], ['flower', 'Flower SVG'], ['leaf', 'Leaf SVG'], ['atom', 'Atom SVG'], ['water', 'Water Cycle'], ['heart', 'Heart & Star'], ['portrait', 'Anusha Portrait']].forEach(function (opt) {
+          var o = el('option'); o.value = opt[0]; o.textContent = opt[1]; if ((les.diagram || 'none') === opt[0]) o.selected = true; sel.appendChild(o);
+        });
+        sel.onchange = function () { les.diagram = sel.value; sSave(); };
+        var delL = el('button', 'gbb-btn', '×'); delL.type = 'button';
+        delL.onclick = function () { subj.lessons.splice(li, 1); sSave(); paint(); };
+        lb.append(lcb, lt, sel, delL);
+
+        var ta = el('textarea'); ta.className = 'lv-in'; ta.rows = 2; ta.placeholder = 'Board lines (one per line, up to 3)'; ta.value = (les.lines || []).join('\n');
+        ta.onchange = function () { les.lines = ta.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 3); sSave(); };
+        var exIn = el('input'); exIn.type = 'text'; exIn.className = 'lv-in'; exIn.placeholder = 'Explanation / caption below board'; exIn.value = les.explain || '';
+        exIn.onchange = function () { les.explain = exIn.value.trim(); sSave(); };
+        var sayIn = el('input'); sayIn.type = 'text'; sayIn.className = 'lv-in'; sayIn.placeholder = 'Shadow dialogue line'; sayIn.value = les.say || '';
+        sayIn.onchange = function () { les.say = sayIn.value.trim(); sSave(); };
+        var imgIn = el('input'); imgIn.type = 'text'; imgIn.className = 'lv-in'; imgIn.placeholder = 'Optional custom image data-URL (small PNG/WebP)'; imgIn.value = les.image || '';
+        imgIn.onchange = function () { les.image = imgIn.value.trim(); sSave(); };
+        lr.append(lb, ta, exIn, sayIn, imgIn);
+        card.appendChild(lr);
+      });
+
+      var addL = el('button', 'gbb-btn', '+ Add Lesson'); addL.type = 'button'; addL.style.marginTop = '6px';
+      addL.onclick = function () {
+        subj.lessons = subj.lessons || [];
+        subj.lessons.push({ id: 'l_' + Date.now(), enabled: true, title: 'New Lesson', lines: ['Example line'], diagram: 'none', explain: '', say: '' });
+        sSave(); paint();
+      };
+      card.appendChild(addL);
+      box.appendChild(card);
+    });
+  }
+
+  var TABS = [['custom', 'Custom replies'], ['open', 'Opening & fixed'], ['pools', 'Built-in replies'], ['kw', 'Keywords'], ['living', 'Shadow behaviour'], ['room', 'Room & wardrobe'], ['msgs', 'Messages'], ['updates', 'Website updates'], ['study', 'Study System']];
   function paint() {
     var panel = d.getElementById('gbb-panel'); if (!panel) return; var box = panel.querySelector('.gbb-cfgbody'); if (!box) return;
     Array.prototype.forEach.call(panel.querySelectorAll('.gbb-tab'), function (b) { b.classList.toggle('on', b.getAttribute('data-t') === S.tab); b.setAttribute('aria-pressed', b.getAttribute('data-t') === S.tab ? 'true' : 'false'); });
@@ -6764,7 +7240,7 @@ document.addEventListener('keydown', e => {
     box.style.display = S.tab === 'custom' ? 'none' : ''; if (S.tab === 'custom') return;
     var top = box.scrollTop; box.textContent = '';
     if (S.denied) { box.appendChild(el('p', 'gbb2-lead', 'Only Sayed’s Owner account can change Shadow.')); return; }
-    (S.tab === 'open' ? paintOpen : S.tab === 'pools' ? paintPools : S.tab === 'living' ? function (bx) { head(bx, ''); paintLiving(bx); } : S.tab === 'room' ? function (bx) { head(bx, ''); paintRoom(bx); } : S.tab === 'msgs' ? function (bx) { head(bx, ''); paintMsgs(bx); } : S.tab === 'updates' ? function (bx) { head(bx, ''); paintUpdates(bx); } : paintKw)(box); box.scrollTop = top;
+    (S.tab === 'open' ? paintOpen : S.tab === 'pools' ? paintPools : S.tab === 'living' ? function (bx) { head(bx, ''); paintLiving(bx); } : S.tab === 'room' ? function (bx) { head(bx, ''); paintRoom(bx); } : S.tab === 'msgs' ? function (bx) { head(bx, ''); paintMsgs(bx); } : S.tab === 'updates' ? function (bx) { head(bx, ''); paintUpdates(bx); } : S.tab === 'study' ? function (bx) { head(bx, ''); paintStudy(bx); } : paintKw)(box); box.scrollTop = top;
   }
   var CSS = ['.gbb-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 0}', '.gbb-tab{flex:1 1 auto;min-height:40px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}', '.gbb-tab.on{background:linear-gradient(135deg,#f7e3b0,#d8b26a);color:#2a1738;border-color:transparent;font-weight:600}',
     '.gbb2-lead{font-size:13px;line-height:1.5;opacity:.85;margin:6px 2px 12px}', '.gbb2-stat{font-size:13px;text-align:center;padding:6px;border:1px solid rgba(255,255,255,.2);border-radius:999px;margin-bottom:10px}', '.gbb2-stat.ok{color:#9be0b6}.gbb2-stat.wait{color:#f2c773}.gbb2-stat.bad{color:#ff9aa8}',
@@ -6997,5 +7473,837 @@ document.addEventListener('keydown', e => {
 })();
 
 </script>
+<!-- GB-CH14-OWNER-START -->
+<style id="gb-ch14-owner-css">
+/* ===== ONLY FOR YOU V24 — 2027 CHAPTER MANAGER (Owner Only) ===== */
+#ch14-own-fab{
+  position:fixed;
+  right:12px;
+  bottom:calc(max(12px,env(safe-area-inset-bottom)) + 112px);
+  z-index:2147480500;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:8px 13px;
+  border-radius:999px;
+  border:1px solid rgba(217,180,108,.6);
+  background:linear-gradient(135deg,#1f183d,#0f1630);
+  color:#f5dfa6;
+  font:600 12px/1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  letter-spacing:.04em;
+  box-shadow:0 8px 24px rgba(0,0,0,.44);
+  cursor:pointer;
+}
+#ch14-own-root{
+  position:fixed;inset:0;z-index:2147482600;
+  display:none;flex-direction:column;
+  background:#0a0e1f;color:#f3f0fa;
+  font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  overflow:hidden;
+}
+#ch14-own-root.open{display:flex}
+#ch14-own-root *{box-sizing:border-box}
+.c14o-top{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:max(10px,env(safe-area-inset-top)) 14px 10px;
+  background:#11162e;border-bottom:1px solid rgba(217,180,108,.22);
+  flex-shrink:0;
+}
+.c14o-top strong{font-size:14px;color:#f3d896;letter-spacing:.04em}
+.c14o-close{
+  width:34px;height:34px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);
+  color:#f3d896;font-size:18px;cursor:pointer;
+}
+.c14o-tabs{
+  display:flex;gap:6px;overflow-x:auto;padding:8px 12px;
+  background:#0d1226;border-bottom:1px solid rgba(255,255,255,.07);
+  flex-shrink:0;scrollbar-width:none;
+}
+.c14o-tabs::-webkit-scrollbar{display:none}
+.c14o-tab{
+  flex:0 0 auto;padding:7px 12px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);
+  color:#c9c2df;font-size:12px;font-weight:500;cursor:pointer;
+}
+.c14o-tab.active{
+  border-color:rgba(217,180,108,.65);
+  background:rgba(217,180,108,.18);color:#f9e8bc;
+}
+.c14o-body{
+  flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:14px 14px calc(max(24px,env(safe-area-inset-bottom)) + 20px);
+}
+.c14o-panel{display:none;max-width:640px;margin:0 auto}
+.c14o-panel.active{display:block}
+.c14o-card{
+  background:#121730;border:1px solid rgba(255,255,255,.09);
+  border-radius:14px;padding:14px;margin-bottom:12px;
+}
+.c14o-h3{font-size:15px;color:#f3d896;margin:0 0 8px}
+.c14o-lbl{display:block;font-size:12px;color:#b8b0d1;margin:10px 0 4px}
+.c14o-inp,.c14o-ta,.c14o-sel{
+  width:100%;padding:10px 12px;border-radius:10px;
+  border:1px solid rgba(255,255,255,.14);background:#090d1c;
+  color:#f5f2fb;font-size:13.5px;font-family:inherit;outline:none;
+}
+.c14o-ta{min-height:110px;resize:vertical;line-height:1.5}
+.c14o-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.c14o-btn{
+  padding:9px 14px;border-radius:10px;
+  border:1px solid rgba(217,180,108,.5);
+  background:linear-gradient(135deg,#2a2150,#182246);
+  color:#f9e8bc;font-size:12.5px;font-weight:600;cursor:pointer;
+}
+.c14o-btn.alt{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#e4def2}
+.c14o-btn.danger{border-color:rgba(220,90,90,.45);background:rgba(140,36,36,.32);color:#ffc6c6}
+.c14o-status{font-size:12px;color:#a9a1c4;margin-top:6px}
+.c14o-chk{display:flex;align-items:center;gap:8px;font-size:13px;color:#e5dff5;margin:8px 0;cursor:pointer}
+.c14o-pill{
+  display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:600;
+  background:rgba(143,116,255,.2);color:#dfd5ff;margin-left:6px;
+}
+.c14o-pill.pub{background:rgba(56,158,106,.24);color:#b7f0cf}
+.c14o-pill.dft{background:rgba(198,144,58,.24);color:#f8dfa8}
+.c14o-toast{
+  position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);z-index:2147483000;
+  padding:9px 16px;border-radius:999px;
+  background:#1a2042;border:1px solid rgba(217,180,108,.45);
+  color:#f9e9be;font-size:12.5px;display:none;
+}
+.c14o-toast.show{display:block}
+
+</style>
+<script id="gb-ch14-owner-js">
+/* ===== ONLY FOR YOU V24 — 2027 CHAPTER MANAGER (Owner Only) =====
+   Reuses existing Owner auth (OWNER === true & anushaNbSession).
+   Provides full management for Chapter 14: Social Feed, Photo/Video Upload,
+   Post Editor, Comments Manager, Notebook Manager (Sayed's Notes + Shadow's Diary),
+   Shadow Wish Settings, New Year Message Editor, and Publishing Controls. */
+(function () {
+  'use strict';
+  if (window.__gbCh14Owner) return;
+  if (typeof OWNER === 'undefined' || !OWNER) return;
+  window.__gbCh14Owner = 1;
+
+  var SES_KEY = 'anushaNbSession';
+  var EVENT_KEY = 'shadow_newyear_2027';
+  var DEFAULT_CFG = {
+    enabled: true,
+    feedEnabled: true,
+    notebookEnabled: true,
+    closingEnabled: true,
+    targetIso: '2027-01-01T00:00:00+06:00',
+    shadowWishTitle: 'A New Year Wish from Shadow',
+    shadowWishBody: 'Shuvo Noboborsho, Anusha. May 2027 bring calm mornings, gentle laughter, good health, and every quiet dream your heart holds.',
+    missedTitle: 'রাত ১২টার ডায়েরি — ২০২৭',
+    missedBody: 'Dear Diary,\n\nআজ নতুন একটা বছর শুরু হলো।\n\nরাত ১২টা বাজল। আমি ভেবেছিলাম Anusha হয়তো আজ আসবে। কিন্তু আজ তাকে দেখতে পেলাম না।\n\nএকটু মন খারাপ লাগছে। হয়তো ও ব্যস্ত ছিল, হয়তো অন্য কোনো কারণে আসতে পারেনি।\n\nতবুও আশা করি ও ভালো আছে। নতুন বছরে ওর প্রতিটা দিন সুন্দর হোক। ও সুস্থ থাকুক, নিরাপদে থাকুক। ওর সব ভালো ইচ্ছা পূরণ হোক।\n\nআজকের রাতটা ওর জন্য একটা ছোট্ট দোয়া রেখে দিলাম।\n\n— Shadow',
+    personalTitle: 'A Message for You',
+    personalBody: 'Thank you for every quiet conversation, every laugh, and every memory that carried us here. As 2027 begins, my sincerest wish is for your peace, your health, and days that feel bright and gentle.',
+    closingTitle: 'The Beginning of 2027',
+    closingBody: 'New year, quiet gratitude, and memories still waiting to be written.',
+    profileName: 'Sayed',
+    profileBio: 'Quiet moments, shared memories, and our private corner of 2027.',
+    profileAvatarPath: ''
+  };
+
+  var st = {
+    open: false,
+    tab: 'feed',
+    cfg: Object.assign({}, DEFAULT_CFG),
+    posts: [],
+    likes: [],
+    comments: [],
+    notebook: [],
+    event: null,
+    editingPostId: null,
+    editingNoteId: null
+  };
+
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  function getCfg() { try { return typeof window.__nbCfg === 'function' ? window.__nbCfg() : null; } catch (e) { return null; } }
+  function decodeJwtSub(tok) {
+    try {
+      var parts = String(tok || '').split('.');
+      if (parts.length < 2) return null;
+      var b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      var payload = JSON.parse(atob(b64));
+      return payload && payload.sub ? String(payload.sub) : null;
+    } catch (e) { return null; }
+  }
+  function expiresAtMs(exp) {
+    if (!exp) return 0;
+    return exp > 1e12 ? exp : exp * 1000;
+  }
+  function getSes() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SES_KEY) || 'null');
+      if (!s || !s.access_token) return null;
+      var expMs = expiresAtMs(s.expires_at);
+      if (expMs && expMs < Date.now() + 15000) return null;
+      var uid = (s.user && s.user.id) ? String(s.user.id) : decodeJwtSub(s.access_token);
+      if (uid) {
+        s.user_id = uid;
+        if (!s.user) s.user = { id: uid };
+      }
+      return s;
+    } catch (e) { return null; }
+  }
+  function ensureOwnerAuth() {
+    var c = getCfg();
+    if (!c || !c.url || !c.key) return Promise.reject(new Error('Authentication error: Supabase config is missing.'));
+    var raw = null;
+    try { raw = JSON.parse(localStorage.getItem(SES_KEY) || 'null'); } catch (e) {}
+    if (!raw || !raw.access_token) {
+      return Promise.reject(new Error('Authentication error: Please sign in as Sayed (Owner) first.'));
+    }
+    var expMs = expiresAtMs(raw.expires_at);
+    var refreshIfNeeded = (expMs && expMs < Date.now() + 60000 && raw.refresh_token)
+      ? fetch(c.url.replace(/\/$/, '') + '/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST',
+          headers: { 'apikey': c.key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: raw.refresh_token })
+        }).then(function (r) {
+          if (!r.ok) throw new Error('Authentication error: Session expired. Please sign in again.');
+          return r.json();
+        }).then(function (j) {
+          var next = {
+            access_token: j.access_token,
+            refresh_token: j.refresh_token || raw.refresh_token,
+            expires_at: Date.now() + (j.expires_in || 3600) * 1000
+          };
+          try { localStorage.setItem(SES_KEY, JSON.stringify(next)); } catch (e) {}
+          return next;
+        })
+      : Promise.resolve(raw);
+
+    return refreshIfNeeded.then(function (ses) {
+      var uid = (ses.user && ses.user.id) ? String(ses.user.id) : decodeJwtSub(ses.access_token);
+      if (uid) {
+        ses.user_id = uid;
+        if (!ses.user) ses.user = { id: uid };
+        return ses;
+      }
+      return fetch(c.url.replace(/\/$/, '') + '/auth/v1/user', {
+        headers: { 'apikey': c.key, 'Authorization': 'Bearer ' + ses.access_token }
+      }).then(function (r) {
+        if (!r.ok) throw new Error('Authentication error: Could not verify signed-in Owner account.');
+        return r.json();
+      }).then(function (u) {
+        if (!u || !u.id) throw new Error('Authentication error: Signed-in user ID is missing.');
+        ses.user_id = String(u.id);
+        ses.user = { id: ses.user_id };
+        return ses;
+      });
+    });
+  }
+  var toastT = 0;
+  function toast(msg) {
+    var d = document.getElementById('c14o-toast');
+    if (!d) return;
+    d.textContent = msg; d.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(function () { d.classList.remove('show'); }, 2800);
+  }
+  function fmtDhaka(iso) {
+    try {
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', hour12: true
+      }).format(new Date(iso)) + ' BST';
+    } catch (e) { return String(iso || '').slice(0, 16); }
+  }
+  function sb(path, opts) {
+    var c = getCfg(), s = getSes();
+    if (!c || !c.url || !c.key) return Promise.reject(new Error('Supabase config missing'));
+    if (!s) return Promise.reject(new Error('Please sign in as Sayed (Owner) first.'));
+    opts = opts || {};
+    var headers = Object.assign({
+      'apikey': c.key,
+      'Authorization': 'Bearer ' + s.access_token,
+      'Content-Type': 'application/json'
+    }, opts.headers || {});
+    var req = { method: opts.method || 'GET', headers: headers };
+    if (opts.body !== undefined) req.body = JSON.stringify(opts.body);
+    return fetch(c.url.replace(/\/$/, '') + path, req).then(function (r) {
+      if (!r.ok) return r.text().then(function (tx) { throw new Error('HTTP ' + r.status + ': ' + tx.slice(0, 160)); });
+      if (r.status === 204) return null;
+      return r.text().then(function (tx) { return tx ? JSON.parse(tx) : null; });
+    });
+  }
+
+  function uploadMedia(file, ses, stablePath) {
+    var c = getCfg(), s = ses || getSes();
+    if (!c || !s || !s.access_token) return Promise.reject(new Error('Authentication error: Sign in as Owner first.'));
+    var isVid = /^video\//.test(file.type);
+    var ext = (file.name.split('.').pop() || (isVid ? 'mp4' : 'jpg')).toLowerCase().replace(/[^a-z0-9]/g, '');
+    var path = stablePath || ('posts/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext);
+    var url = c.url.replace(/\/$/, '') + '/storage/v1/object/ch14-media/' + path;
+    return fetch(url, {
+      method: 'POST',
+      headers: {
+        'apikey': c.key,
+        'Authorization': 'Bearer ' + s.access_token,
+        'Content-Type': file.type || (isVid ? 'video/mp4' : 'image/jpeg'),
+        'x-upsert': 'true'
+      },
+      body: file
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (tx) { throw new Error('Storage upload error (' + r.status + '): ' + tx.slice(0, 160)); });
+      return r.text().then(function (tx) {
+        var returned = path;
+        if (tx) {
+          try {
+            var j = JSON.parse(tx);
+            if (j && j.Key) {
+              returned = String(j.Key).replace(/^ch14-media\//, '');
+            } else if (j && j.path) {
+              returned = String(j.path);
+            }
+          } catch (e) {}
+        }
+        if (!returned) throw new Error('Storage upload error: Empty storage path returned.');
+        return { path: returned, type: isVid ? 'video' : 'image', bytes: file.size };
+      });
+    });
+  }
+
+  function compressImageIfNeeded(file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 350000) return Promise.resolve(file);
+    return new Promise(function (resolve) {
+      var img = new Image();
+      var u = URL.createObjectURL(file);
+      img.onload = function () {
+        URL.revokeObjectURL(u);
+        var maxW = 1440, w = img.width, h = img.height;
+        if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+        var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        cv.toBlob(function (blob) {
+          if (blob && blob.size < file.size) {
+            resolve(new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }));
+          } else resolve(file);
+        }, 'image/jpeg', 0.84);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); resolve(file); };
+      img.src = u;
+    });
+  }
+
+  function saveConfig() {
+    var s = getSes();
+    if (!s) { toast('Sign in as Owner first.'); return Promise.resolve(); }
+    return sb('/rest/v1/site_config?on_conflict=key', {
+      method: 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      body: { key: 'ch14_config', value: st.cfg }
+    }).then(function () {
+      toast('Chapter 14 settings saved.');
+    }).catch(function (e) { toast(e.message); });
+  }
+
+  function loadAll() {
+    if (!getSes()) {
+      toast('Sign in as Sayed (Owner) to manage Chapter 14.');
+      return Promise.resolve();
+    }
+    return Promise.all([
+      sb('/rest/v1/site_config?key=eq.ch14_config&select=value').catch(function () { return null; }),
+      sb('/rest/v1/ch14_posts?order=created_at.desc&select=*').catch(function () { return []; }),
+      sb('/rest/v1/ch14_likes?select=post_id,user_id').catch(function () { return []; }),
+      sb('/rest/v1/ch14_comments?order=created_at.asc&select=*').catch(function () { return []; }),
+      sb('/rest/v1/ch14_notebook?order=entry_date.desc,created_at.desc&select=*').catch(function () { return []; }),
+      sb('/rest/v1/ch14_events?event_key=eq.' + encodeURIComponent(EVENT_KEY) + '&select=*').catch(function () { return null; })
+    ]).then(function (r) {
+      if (r[0] && r[0][0] && r[0][0].value) st.cfg = Object.assign({}, DEFAULT_CFG, r[0][0].value);
+      st.posts = r[1] || [];
+      st.likes = r[2] || [];
+      st.comments = r[3] || [];
+      st.notebook = r[4] || [];
+      st.event = (r[5] && r[5][0]) || null;
+      renderAll();
+    });
+  }
+
+  /* ---------- Renderers ---------- */
+  function renderFeedManager() {
+    var box = document.getElementById('c14o-feed-list');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!st.posts.length) { box.appendChild(el('p', 'c14o-status', 'No posts yet. Use the Upload tab to publish your first 2027 post.')); return; }
+    st.posts.forEach(function (p) {
+      var lc = st.likes.filter(function (l) { return l.post_id === p.id; }).length;
+      var cc = st.comments.filter(function (c) { return c.post_id === p.id; }).length;
+      var c = el('div', 'c14o-card');
+      var h = el('div', 'c14o-h3', (p.media_type === 'video' ? 'Video Post' : p.media_type === 'image' ? 'Photo Post' : 'Text Post'));
+      h.appendChild(el('span', 'c14o-pill ' + (p.published ? 'pub' : 'dft'), p.published ? 'Published' : 'Hidden'));
+      c.appendChild(h);
+      c.appendChild(el('div', 'c14o-status', fmtDhaka(p.created_at) + ' • ' + lc + ' likes • ' + cc + ' comments'));
+      if (p.caption) c.appendChild(el('p', null, p.caption));
+      var row = el('div', 'c14o-row');
+      var editBtn = el('button', 'c14o-btn alt', 'Edit');
+      editBtn.type = 'button';
+      editBtn.onclick = function () { st.editingPostId = p.id; switchTab('edit'); };
+      var togBtn = el('button', 'c14o-btn alt', p.published ? 'Unpublish' : 'Publish');
+      togBtn.type = 'button';
+      togBtn.onclick = function () {
+        sb('/rest/v1/ch14_posts?id=eq.' + encodeURIComponent(p.id), {
+          method: 'PATCH', body: { published: !p.published }
+        }).then(function () { toast('Post updated.'); return loadAll(); }).catch(function (e) { toast(e.message); });
+      };
+      var delBtn = el('button', 'c14o-btn danger', 'Delete');
+      delBtn.type = 'button';
+      delBtn.onclick = function () {
+        if (!confirm('Delete this post permanently?')) return;
+        sb('/rest/v1/ch14_posts?id=eq.' + encodeURIComponent(p.id), { method: 'DELETE' })
+          .then(function () { toast('Post deleted.'); return loadAll(); }).catch(function (e) { toast(e.message); });
+      };
+      row.append(editBtn, togBtn, delBtn);
+      c.appendChild(row);
+      box.appendChild(c);
+    });
+  }
+
+  function renderPostEditor() {
+    var box = document.getElementById('c14o-edit-box');
+    if (!box) return;
+    box.innerHTML = '';
+    var p = st.posts.find(function (x) { return x.id === st.editingPostId; }) || st.posts[0];
+    if (!p) { box.appendChild(el('p', 'c14o-status', 'Select or create a post first.')); return; }
+    st.editingPostId = p.id;
+    var c = el('div', 'c14o-card');
+    c.appendChild(el('h3', 'c14o-h3', 'Edit Post'));
+    var sel = el('select', 'c14o-sel');
+    st.posts.forEach(function (item) {
+      var o = el('option', null, fmtDhaka(item.created_at) + ' — ' + (item.caption || item.media_type).slice(0, 36));
+      o.value = item.id; if (item.id === p.id) o.selected = true; sel.appendChild(o);
+    });
+    sel.onchange = function () { st.editingPostId = sel.value; renderPostEditor(); };
+    c.appendChild(el('label', 'c14o-lbl', 'Choose Post'));
+    c.appendChild(sel);
+    var ta = el('textarea', 'c14o-ta'); ta.value = p.caption || '';
+    c.appendChild(el('label', 'c14o-lbl', 'Caption'));
+    c.appendChild(ta);
+    var pubLbl = el('label', 'c14o-chk');
+    var chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = !!p.published;
+    pubLbl.append(chk, document.createTextNode('Published (visible to Anusha)'));
+    c.appendChild(pubLbl);
+    var btn = el('button', 'c14o-btn', 'Save Changes'); btn.type = 'button';
+    btn.onclick = function () {
+      sb('/rest/v1/ch14_posts?id=eq.' + encodeURIComponent(p.id), {
+        method: 'PATCH', body: { caption: ta.value.trim(), published: chk.checked }
+      }).then(function () { toast('Post updated.'); return loadAll(); }).catch(function (e) { toast(e.message); });
+    };
+    c.appendChild(el('div', 'c14o-row')).appendChild(btn);
+    box.appendChild(c);
+  }
+
+  function renderCommentsManager() {
+    var box = document.getElementById('c14o-cmt-list');
+    if (!box) return;
+    box.innerHTML = '';
+    var top = st.comments.filter(function (c) { return !c.parent_id; });
+    if (!top.length) { box.appendChild(el('p', 'c14o-status', 'No comments yet.')); return; }
+    top.forEach(function (cm) {
+      var card = el('div', 'c14o-card');
+      card.appendChild(el('div', 'c14o-h3', cm.author + ' • ' + fmtDhaka(cm.created_at)));
+      card.appendChild(el('p', null, cm.body));
+      var replies = st.comments.filter(function (r) { return r.parent_id === cm.id; });
+      replies.forEach(function (r) {
+        var rp = el('div', 'c14o-status');
+        rp.textContent = '↳ ' + r.author + ': ' + r.body;
+        card.appendChild(rp);
+      });
+      var ri = el('input', 'c14o-inp'); ri.placeholder = 'Reply as Sayed...';
+      var rRow = el('div', 'c14o-row');
+      var rb = el('button', 'c14o-btn', 'Reply'); rb.type = 'button';
+      rb.onclick = function () {
+        var txt = ri.value.trim();
+        if (!txt) return;
+        ensureOwnerAuth().then(function (s) {
+          return sb('/rest/v1/ch14_comments', {
+            method: 'POST',
+            body: { post_id: cm.post_id, parent_id: cm.id, author: 'Sayed', user_id: s.user_id, body: txt }
+          });
+        }).then(function () { toast('Reply posted.'); return loadAll(); }).catch(function (e) { toast(e.message); });
+      };
+      var db = el('button', 'c14o-btn danger', 'Delete'); db.type = 'button';
+      db.onclick = function () {
+        if (!confirm('Delete this comment?')) return;
+        sb('/rest/v1/ch14_comments?id=eq.' + encodeURIComponent(cm.id), { method: 'DELETE' })
+          .then(function () { toast('Comment deleted.'); return loadAll(); }).catch(function (e) { toast(e.message); });
+      };
+      rRow.append(ri, rb, db);
+      card.appendChild(rRow);
+      box.appendChild(card);
+    });
+  }
+
+  function renderNotebookManager() {
+    var box = document.getElementById('c14o-nb-list');
+    if (!box) return;
+    box.innerHTML = '';
+    var sayed = st.notebook.filter(function (n) { return n.author === 'Sayed'; });
+    var shadow = st.notebook.filter(function (n) { return n.author === 'Shadow'; });
+
+    var h1 = el('h3', 'c14o-h3', "Sayed's Notes (" + sayed.length + ")");
+    box.appendChild(h1);
+    if (!sayed.length) box.appendChild(el('p', 'c14o-status', 'No Sayed notes yet.'));
+    sayed.forEach(function (n) {
+      var c = el('div', 'c14o-card');
+      var t = el('div', 'c14o-h3', n.title);
+      t.appendChild(el('span', 'c14o-pill ' + (n.published ? 'pub' : 'dft'), n.published ? 'Published' : 'Draft'));
+      c.appendChild(t);
+      c.appendChild(el('div', 'c14o-status', fmtDhaka(n.entry_date)));
+      var row = el('div', 'c14o-row');
+      var eb = el('button', 'c14o-btn alt', 'Edit'); eb.type = 'button';
+      eb.onclick = function () {
+        st.editingNoteId = n.id;
+        document.getElementById('c14o-nb-title').value = n.title;
+        document.getElementById('c14o-nb-body').value = n.body;
+        document.getElementById('c14o-nb-date').value = new Date(n.entry_date).toISOString().slice(0, 16);
+        document.getElementById('c14o-nb-pub').checked = !!n.published;
+        toast('Loaded note for editing.');
+      };
+      var db = el('button', 'c14o-btn danger', 'Delete'); db.type = 'button';
+      db.onclick = function () {
+        if (!confirm('Delete this note?')) return;
+        sb('/rest/v1/ch14_notebook?id=eq.' + encodeURIComponent(n.id), { method: 'DELETE' })
+          .then(function () { toast('Note deleted.'); return loadAll(); }).catch(function (e) { toast(e.message); });
+      };
+      row.append(eb, db); c.appendChild(row); box.appendChild(c);
+    });
+
+    var h2 = el('h3', 'c14o-h3', "Shadow's Diary (" + shadow.length + ")");
+    h2.style.marginTop = '16px';
+    box.appendChild(h2);
+    if (!shadow.length) box.appendChild(el('p', 'c14o-status', 'No Shadow automatic entries recorded yet.'));
+    shadow.forEach(function (n) {
+      var c = el('div', 'c14o-card');
+      c.appendChild(el('div', 'c14o-h3', n.title + ' (Shadow Auto)'));
+      c.appendChild(el('div', 'c14o-status', fmtDhaka(n.entry_date) + (n.dedupe_key ? ' • ' + n.dedupe_key : '')));
+      c.appendChild(el('p', 'c14o-status', n.body));
+      box.appendChild(c);
+    });
+  }
+
+  function renderSettingsForms() {
+    var setVal = function (id, v) { var e = document.getElementById(id); if (e) e.value = v || ''; };
+    var setChk = function (id, v) { var e = document.getElementById(id); if (e) e.checked = !!v; };
+    setVal('c14o-wish-title', st.cfg.shadowWishTitle);
+    setVal('c14o-wish-body', st.cfg.shadowWishBody);
+    setVal('c14o-missed-title', st.cfg.missedTitle);
+    setVal('c14o-missed-body', st.cfg.missedBody);
+    setVal('c14o-msg-title', st.cfg.personalTitle);
+    setVal('c14o-msg-body', st.cfg.personalBody);
+    setVal('c14o-close-title', st.cfg.closingTitle);
+    setVal('c14o-close-body', st.cfg.closingBody);
+    setVal('c14o-prof-name', st.cfg.profileName || 'Sayed');
+    setVal('c14o-prof-bio', st.cfg.profileBio || '');
+    var avSt = document.getElementById('c14o-prof-status');
+    if (avSt) avSt.textContent = st.cfg.profileAvatarPath ? 'Current avatar: ' + st.cfg.profileAvatarPath : 'No custom avatar uploaded yet.';
+    setChk('c14o-pub-enabled', st.cfg.enabled);
+    setChk('c14o-pub-feed', st.cfg.feedEnabled);
+    setChk('c14o-pub-nb', st.cfg.notebookEnabled);
+    setChk('c14o-pub-close', st.cfg.closingEnabled);
+    var evEl = document.getElementById('c14o-ev-status');
+    if (evEl) {
+      evEl.textContent = st.event
+        ? 'Event status: ' + st.event.status + ' | Visitor present: ' + (st.event.visitor_present ? 'Yes' : 'No') + (st.event.delivered_at ? ' | ' + fmtDhaka(st.event.delivered_at) : '')
+        : 'Event status: pending (scheduled for 2027-01-01 00:00:00 Asia/Dhaka)';
+    }
+  }
+
+  function renderAll() {
+    renderFeedManager();
+    renderPostEditor();
+    renderCommentsManager();
+    renderNotebookManager();
+    renderSettingsForms();
+  }
+
+  function switchTab(tab) {
+    st.tab = tab;
+    document.querySelectorAll('#ch14-own-root .c14o-tab').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    document.querySelectorAll('#ch14-own-root .c14o-panel').forEach(function (p) {
+      p.classList.toggle('active', p.dataset.panel === tab);
+    });
+    if (tab === 'edit') renderPostEditor();
+  }
+
+  function mount() {
+    if (document.getElementById('ch14-own-root')) return;
+    var fab = el('button');
+    fab.id = 'ch14-own-fab'; fab.type = 'button';
+    fab.textContent = '2027 Manager';
+    fab.onclick = function () {
+      document.getElementById('ch14-own-root').classList.add('open');
+      loadAll();
+    };
+    document.body.appendChild(fab);
+
+    var root = el('div'); root.id = 'ch14-own-root';
+    root.innerHTML =
+      '<div class="c14o-top"><strong>2027 Chapter Manager</strong><button type="button" class="c14o-close" id="c14o-close">×</button></div>' +
+      '<div class="c14o-tabs">' +
+        '<button type="button" class="c14o-tab active" data-tab="feed">Feed</button>' +
+        '<button type="button" class="c14o-tab" data-tab="profile">Profile</button>' +
+        '<button type="button" class="c14o-tab" data-tab="upload">Upload</button>' +
+        '<button type="button" class="c14o-tab" data-tab="edit">Post Editor</button>' +
+        '<button type="button" class="c14o-tab" data-tab="comments">Comments</button>' +
+        '<button type="button" class="c14o-tab" data-tab="notebook">Notebook</button>' +
+        '<button type="button" class="c14o-tab" data-tab="wish">Shadow Wish</button>' +
+        '<button type="button" class="c14o-tab" data-tab="message">Message</button>' +
+        '<button type="button" class="c14o-tab" data-tab="publish">Publishing</button>' +
+      '</div>' +
+      '<div class="c14o-body">' +
+        '<div class="c14o-panel active" data-panel="feed"><div id="c14o-feed-list"></div></div>' +
+        '<div class="c14o-panel" data-panel="profile">' +
+          '<div class="c14o-card">' +
+            '<h3 class="c14o-h3">Edit 2027 World Profile</h3>' +
+            '<label class="c14o-lbl">Display Name</label><input type="text" id="c14o-prof-name" class="c14o-inp" maxlength="60">' +
+            '<label class="c14o-lbl">Bio</label><textarea id="c14o-prof-bio" class="c14o-ta" maxlength="400" placeholder="Short bio for your private 2027 World..."></textarea>' +
+            '<label class="c14o-lbl">Profile Picture (JPEG/PNG/WebP, optional)</label>' +
+            '<input type="file" id="c14o-prof-file" class="c14o-inp" accept="image/jpeg,image/png,image/webp">' +
+            '<div class="c14o-status" id="c14o-prof-status">No custom avatar uploaded yet.</div>' +
+            '<div class="c14o-row"><button type="button" class="c14o-btn" id="c14o-prof-save">Save Profile</button></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="c14o-panel" data-panel="upload">' +
+          '<div class="c14o-card">' +
+            '<h3 class="c14o-h3">Publish Photo or Video Post</h3>' +
+            '<label class="c14o-lbl">Photo / Video (optional, max 50 MB)</label>' +
+            '<input type="file" id="c14o-up-file" class="c14o-inp" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime">' +
+            '<label class="c14o-lbl">Caption</label>' +
+            '<textarea id="c14o-up-cap" class="c14o-ta" placeholder="Write a caption for 2027..."></textarea>' +
+            '<label class="c14o-chk"><input type="checkbox" id="c14o-up-pub" checked>Publish immediately</label>' +
+            '<div class="c14o-row"><button type="button" class="c14o-btn" id="c14o-up-go">Publish Post</button></div>' +
+            '<div class="c14o-status" id="c14o-up-status"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="c14o-panel" data-panel="edit"><div id="c14o-edit-box"></div></div>' +
+        '<div class="c14o-panel" data-panel="comments"><div id="c14o-cmt-list"></div></div>' +
+        '<div class="c14o-panel" data-panel="notebook">' +
+          '<div class="c14o-card">' +
+            '<h3 class="c14o-h3">Write / Edit Sayed’s Note</h3>' +
+            '<label class="c14o-lbl">Title</label><input type="text" id="c14o-nb-title" class="c14o-inp" maxlength="160">' +
+            '<label class="c14o-lbl">Entry Date</label><input type="datetime-local" id="c14o-nb-date" class="c14o-inp">' +
+            '<label class="c14o-lbl">Content</label><textarea id="c14o-nb-body" class="c14o-ta" placeholder="Write your note..."></textarea>' +
+            '<label class="c14o-chk"><input type="checkbox" id="c14o-nb-pub" checked>Published (unchecked = Draft)</label>' +
+            '<div class="c14o-row">' +
+              '<button type="button" class="c14o-btn" id="c14o-nb-save">Save Note</button>' +
+              '<button type="button" class="c14o-btn alt" id="c14o-nb-clear">New Blank</button>' +
+            '</div>' +
+          '</div>' +
+          '<div id="c14o-nb-list"></div>' +
+        '</div>' +
+        '<div class="c14o-panel" data-panel="wish">' +
+          '<div class="c14o-card">' +
+            '<h3 class="c14o-h3">Shadow’s New Year Wish (2027-01-01 00:00:00 Asia/Dhaka)</h3>' +
+            '<div class="c14o-status" id="c14o-ev-status">Event status: pending</div>' +
+            '<label class="c14o-lbl">Wish Title</label><input type="text" id="c14o-wish-title" class="c14o-inp">' +
+            '<label class="c14o-lbl">Wish Message</label><textarea id="c14o-wish-body" class="c14o-ta"></textarea>' +
+            '<label class="c14o-lbl">Missed-Visit Diary Title</label><input type="text" id="c14o-missed-title" class="c14o-inp">' +
+            '<label class="c14o-lbl">Missed-Visit Diary Entry (Shadow)</label><textarea id="c14o-missed-body" class="c14o-ta" style="min-height:160px"></textarea>' +
+            '<div class="c14o-row"><button type="button" class="c14o-btn" id="c14o-wish-save">Save Shadow Settings</button></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="c14o-panel" data-panel="message">' +
+          '<div class="c14o-card">' +
+            '<h3 class="c14o-h3">A Message for You & Closing Screen</h3>' +
+            '<label class="c14o-lbl">Personal Message Title</label><input type="text" id="c14o-msg-title" class="c14o-inp">' +
+            '<label class="c14o-lbl">Personal Message Body</label><textarea id="c14o-msg-body" class="c14o-ta" style="min-height:150px"></textarea>' +
+            '<label class="c14o-lbl">Closing Screen Title</label><input type="text" id="c14o-close-title" class="c14o-inp">' +
+            '<label class="c14o-lbl">Closing Screen Message</label><textarea id="c14o-close-body" class="c14o-ta"></textarea>' +
+            '<div class="c14o-row"><button type="button" class="c14o-btn" id="c14o-msg-save">Save Messages</button></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="c14o-panel" data-panel="publish">' +
+          '<div class="c14o-card">' +
+            '<h3 class="c14o-h3">Chapter 14 Publishing Controls</h3>' +
+            '<label class="c14o-chk"><input type="checkbox" id="c14o-pub-enabled">Enable Chapter 14 in Visitor</label>' +
+            '<label class="c14o-chk"><input type="checkbox" id="c14o-pub-feed">Show Private Social Feed</label>' +
+            '<label class="c14o-chk"><input type="checkbox" id="c14o-pub-nb">Show Private Notebook</label>' +
+            '<label class="c14o-chk"><input type="checkbox" id="c14o-pub-close">Show Closing Screen</label>' +
+            '<div class="c14o-row"><button type="button" class="c14o-btn" id="c14o-pub-save">Save Publishing Settings</button></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="c14o-toast" id="c14o-toast"></div>';
+    document.body.appendChild(root);
+
+    document.getElementById('c14o-close').onclick = function () { root.classList.remove('open'); };
+    root.querySelectorAll('.c14o-tab').forEach(function (b) { b.onclick = function () { switchTab(b.dataset.tab); }; });
+
+    var pendingUpload = { busy: false, key: '', media: null, postId: null };
+    document.getElementById('c14o-up-go').onclick = function () {
+      if (pendingUpload.busy) return;
+      var btn = document.getElementById('c14o-up-go');
+      var fileInp = document.getElementById('c14o-up-file');
+      var capEl = document.getElementById('c14o-up-cap');
+      var cap = (capEl.value || '').trim();
+      var pub = document.getElementById('c14o-up-pub').checked;
+      var status = document.getElementById('c14o-up-status');
+      var file = fileInp.files && fileInp.files[0];
+      if (!file && !cap) { toast('Add a photo, video, or caption.'); return; }
+
+      var reqKey = [file ? (file.name + ':' + file.size + ':' + file.lastModified) : 'nomedia', cap, pub ? '1' : '0'].join('|');
+      if (pendingUpload.key !== reqKey) {
+        pendingUpload.key = reqKey;
+        pendingUpload.media = null;
+        pendingUpload.postId = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : ('00000000-0000-4000-8000-' + String(Date.now()).padStart(12, '0'));
+      }
+
+      pendingUpload.busy = true;
+      btn.disabled = true;
+      status.textContent = 'Verifying Owner session...';
+
+      ensureOwnerAuth().then(function (s) {
+        if (!s || !s.user_id) throw new Error('Authentication error: Owner user ID unavailable.');
+        var uploadStep;
+        if (!file) {
+          uploadStep = Promise.resolve({ path: null, type: 'none', bytes: null });
+        } else if (pendingUpload.media) {
+          uploadStep = Promise.resolve(pendingUpload.media);
+        } else {
+          status.textContent = 'Uploading media to private storage...';
+          var ext = (file.name.split('.').pop() || (/^video\//.test(file.type) ? 'mp4' : 'jpg')).toLowerCase().replace(/[^a-z0-9]/g, '');
+          var stablePath = 'posts/' + pendingUpload.postId + '.' + ext;
+          uploadStep = compressImageIfNeeded(file).then(function (readyFile) {
+            return uploadMedia(readyFile, s, stablePath);
+          }).then(function (m) {
+            pendingUpload.media = m;
+            return m;
+          });
+        }
+        return uploadStep.then(function (m) {
+          status.textContent = 'Saving post record...';
+          return sb('/rest/v1/ch14_posts?on_conflict=id', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=ignore-duplicates,return=minimal' },
+            body: {
+              id: pendingUpload.postId,
+              author: 'Sayed',
+              user_id: s.user_id,
+              media_type: m.type,
+              media_path: m.path,
+              media_bytes: m.bytes,
+              caption: cap,
+              published: pub
+            }
+          }).catch(function (dbErr) {
+            throw new Error('Database insert error: ' + (dbErr && dbErr.message ? dbErr.message : String(dbErr)));
+          });
+        });
+      }).then(function () {
+        pendingUpload = { busy: false, key: '', media: null, postId: null };
+        fileInp.value = '';
+        capEl.value = '';
+        status.textContent = 'Published successfully.';
+        toast('Post published.');
+        return loadAll();
+      }).catch(function (e) {
+        var msg = (e && e.message) ? e.message : String(e);
+        status.textContent = msg;
+        if (msg.indexOf('Authentication error') === 0) toast('Sign in as Owner first.');
+        else if (msg.indexOf('Storage upload error') === 0) toast('Storage upload failed.');
+        else if (msg.indexOf('Database insert error') === 0) toast('Database save failed.');
+        else toast('Upload failed.');
+      }).finally(function () {
+        pendingUpload.busy = false;
+        btn.disabled = false;
+      });
+    };
+
+    document.getElementById('c14o-nb-save').onclick = function () {
+      var title = (document.getElementById('c14o-nb-title').value || '').trim();
+      var body = (document.getElementById('c14o-nb-body').value || '').trim();
+      var dateRaw = document.getElementById('c14o-nb-date').value;
+      var pub = document.getElementById('c14o-nb-pub').checked;
+      if (!title || !body) { toast('Title and content are required.'); return; }
+      var iso = dateRaw ? new Date(dateRaw).toISOString() : new Date().toISOString();
+      ensureOwnerAuth().then(function (s) {
+        return st.editingNoteId
+          ? sb('/rest/v1/ch14_notebook?id=eq.' + encodeURIComponent(st.editingNoteId), {
+              method: 'PATCH', body: { title: title, body: body, entry_date: iso, published: pub }
+            })
+          : sb('/rest/v1/ch14_notebook', {
+              method: 'POST',
+              body: { author: 'Sayed', user_id: s.user_id, title: title, body: body, entry_date: iso, published: pub, is_auto: false }
+            });
+      }).then(function () {
+        st.editingNoteId = null;
+        document.getElementById('c14o-nb-title').value = '';
+        document.getElementById('c14o-nb-body').value = '';
+        toast('Note saved.');
+        return loadAll();
+      }).catch(function (e) { toast(e.message); });
+    };
+    document.getElementById('c14o-nb-clear').onclick = function () {
+      st.editingNoteId = null;
+      document.getElementById('c14o-nb-title').value = '';
+      document.getElementById('c14o-nb-body').value = '';
+    };
+
+    document.getElementById('c14o-wish-save').onclick = function () {
+      st.cfg.shadowWishTitle = document.getElementById('c14o-wish-title').value.trim();
+      st.cfg.shadowWishBody = document.getElementById('c14o-wish-body').value;
+      st.cfg.missedTitle = document.getElementById('c14o-missed-title').value.trim();
+      st.cfg.missedBody = document.getElementById('c14o-missed-body').value;
+      saveConfig();
+    };
+    document.getElementById('c14o-msg-save').onclick = function () {
+      st.cfg.personalTitle = document.getElementById('c14o-msg-title').value.trim();
+      st.cfg.personalBody = document.getElementById('c14o-msg-body').value;
+      st.cfg.closingTitle = document.getElementById('c14o-close-title').value.trim();
+      st.cfg.closingBody = document.getElementById('c14o-close-body').value;
+      saveConfig();
+    };
+    document.getElementById('c14o-prof-save').onclick = function () {
+      var btn = document.getElementById('c14o-prof-save');
+      var fileInp = document.getElementById('c14o-prof-file');
+      var status = document.getElementById('c14o-prof-status');
+      var file = fileInp.files && fileInp.files[0];
+      btn.disabled = true;
+      ensureOwnerAuth().then(function (s) {
+        if (!file) return null;
+        status.textContent = 'Uploading profile picture...';
+        var ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+        var avPath = 'profile/avatar-' + Date.now() + '.' + ext;
+        return compressImageIfNeeded(file).then(function (rf) { return uploadMedia(rf, s, avPath); });
+      }).then(function (uploaded) {
+        st.cfg.profileName = (document.getElementById('c14o-prof-name').value || '').trim() || 'Sayed';
+        st.cfg.profileBio = (document.getElementById('c14o-prof-bio').value || '').trim();
+        if (uploaded && uploaded.path) st.cfg.profileAvatarPath = uploaded.path;
+        return saveConfig();
+      }).then(function () {
+        fileInp.value = '';
+        status.textContent = st.cfg.profileAvatarPath ? 'Profile saved (' + st.cfg.profileAvatarPath + ').' : 'Profile saved.';
+      }).catch(function (e) {
+        status.textContent = e.message;
+        toast('Profile save failed.');
+      }).finally(function () { btn.disabled = false; });
+    };
+    document.getElementById('c14o-pub-save').onclick = function () {
+      st.cfg.enabled = document.getElementById('c14o-pub-enabled').checked;
+      st.cfg.feedEnabled = document.getElementById('c14o-pub-feed').checked;
+      st.cfg.notebookEnabled = document.getElementById('c14o-pub-nb').checked;
+      st.cfg.closingEnabled = document.getElementById('c14o-pub-close').checked;
+      saveConfig();
+    };
+  }
+
+  window.GBCh14Owner = { open: function () { document.getElementById('ch14-own-root').classList.add('open'); loadAll(); }, refresh: loadAll };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
+  else mount();
+})();
+
+</script>
+<!-- GB-CH14-OWNER-END -->
 </body>
 </html>
