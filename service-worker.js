@@ -1,4 +1,4 @@
-/* GiftBox Owner service worker – versioned, safe automatic updates.
+/* GiftBox Visitor service worker – versioned, safe automatic updates.
    * VERSION is stamped by Deploy-Tools/make-release.py on every release, so this file changes whenever the site changes and the browser
      notices a new deploy by itself.
    * A new version is downloaded in the background into its OWN cache (only files whose hash changed are fetched; unchanged ones are copied
@@ -6,9 +6,9 @@
    * An update never switches on its own while the app is open: the page shows "New update available", and only "Update now" (or the next
      time the app is opened from scratch) activates it. Only caches that start with this app's PREFIX are ever touched (Owner and Visitor are separate).
    * Supabase and every other origin are never intercepted. localStorage / IndexedDB (voice queue, notebook, session) are never touched. */
-const VERSION = 'FINALISM-2027-OWNER-UPD2';
-const APP_ID = 'owner';
-const PREFIX = 'giftbox-owner-';
+const VERSION = 'FINALISM-2027-VISITOR-UPD2';
+const APP_ID = 'visitor';
+const PREFIX = 'giftbox-visitor-';
 const CACHE_NAME = PREFIX + VERSION;
 const CORE_RE = /^\.\/(index\.html|manifest\.json|icons\/icon-(192|512|512-maskable)\.png)$/;
 const FALLBACK = ['./index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png'];

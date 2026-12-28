@@ -1,25 +1,25 @@
 {
- "app": "owner",
- "version": "FINALISM-2027-OWNER-UPD2",
- "integrity": "590d18dcf8455bd4",
+ "app": "visitor",
+ "version": "FINALISM-2027-VISITOR-UPD2",
+ "integrity": "669b648675637c4e",
  "commit": "",
  "built": "2026-12-28 08:07:00",
  "files": {
   "./icons/icon-192.png": {
-   "h": "2ca3f35350a6d219",
-   "s": 2978
+   "h": "537b27983106071a",
+   "s": 58544
   },
   "./icons/icon-512-maskable.png": {
-   "h": "50f10f5ca741aee0",
-   "s": 8804
+   "h": "0fa9429c624eecd2",
+   "s": 330697
   },
   "./icons/icon-512.png": {
-   "h": "50f10f5ca741aee0",
-   "s": 8804
+   "h": "0fa9429c624eecd2",
+   "s": 330697
   },
   "./index.html": {
-   "h": "a06b7fdefc0cc7ff",
-   "s": 6823977
+   "h": "4b4ba8461122d3d7",
+   "s": 7074297
   },
   "./lyrics-v6.json": {
    "h": "081ea713a167a75d",
