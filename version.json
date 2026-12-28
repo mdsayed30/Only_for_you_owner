@@ -1,8 +1,9 @@
 {
- "version": "FINALISM-2027-OWNER",
- "integrity": "75e679b150197292",
+ "app": "owner",
+ "version": "FINALISM-2027-OWNER-UPD2",
+ "integrity": "590d18dcf8455bd4",
  "commit": "",
- "built": "2026-12-25 04:37:27",
+ "built": "2026-12-28 08:07:00",
  "files": {
   "./icons/icon-192.png": {
    "h": "2ca3f35350a6d219",
@@ -17,8 +18,8 @@
    "s": 8804
   },
   "./index.html": {
-   "h": "7bda85f2a48f79ee",
-   "s": 6822540
+   "h": "a06b7fdefc0cc7ff",
+   "s": 6823977
   },
   "./lyrics-v6.json": {
    "h": "081ea713a167a75d",
