@@ -1,9 +1,9 @@
 {
  "app": "owner",
- "version": "FINALISM-2027-OWNER-UPD3",
- "integrity": "8ff888260bccf55d",
+ "version": "FINALISM-2027-OWNER-PWA4",
+ "integrity": "6d352c9a4cd5d58b",
  "commit": "",
- "built": "2026-12-28 08:53:26",
+ "built": "2027-01-01 14:10:03",
  "whatsNew": [
   "Premium full-screen update experience with live stage progress.",
   "Improved PWA install compatibility and exact Vercel cache headers.",
@@ -23,8 +23,8 @@
    "s": 8804
   },
   "./index.html": {
-   "h": "928f567b5b33c8f5",
-   "s": 6831877
+   "h": "5bc9e26b456e76fd",
+   "s": 6832202
   },
   "./lyrics-v6.json": {
    "h": "081ea713a167a75d",
